@@ -155,6 +155,36 @@ snd3 (_, b, _) = b
 thd3 :: (a, b, c) -> c
 thd3 (_, _, c) = c
 
+fst4 :: (a, b, c, d) -> a
+fst4 (a, _, _, _) = a
+
+snd4 :: (a, b, c, d) -> b
+snd4 (_, b, _, _) = b
+
+thd4 :: (a, b, c, d) -> c
+thd4 (_, _, c, _) = c
+
+fth4 :: (a, b, c, d) -> d
+fth4 (_, _, _, d) = d
+
+first4 :: (a -> a') -> (a, b, c, d) -> (a', b, c, d)
+first4 f (a, b, c, d) = (f a, b, c, d)
+
+second4 :: (b -> b') -> (a, b, c, d) -> (a, b', c, d)
+second4 f (a, b, c, d) = (a, f b, c, d)
+
+third4 :: (c -> c') -> (a, b, c, d) -> (a, b, c', d)
+third4 f (a, b, c, d) = (a, b, f c, d)
+
+fourth4 :: (d -> d') -> (a, b, c, d) -> (a, b, c, d')
+fourth4 f (a, b, c, d) = (a, b, c, f d)
+
+add4 :: (Num a, Num b, Num c, Num d) => (a, b, c, d) -> (a, b, c, d) -> (a, b, c, d)
+add4 (a, b, c, d) (da, db, dc, dd) = (a + da, b + db, c + dc, d + dd)
+
+mult4 :: (Num a) => (a, a, a, a) -> a -> (a, a, a, a)
+mult4 (a, b, c, d) e = (a * e, b * e, c * e, d * e)
+
 type Parser = Parsec Void T.Text
 
 parseOrDie :: Parser a -> T.Text -> a
