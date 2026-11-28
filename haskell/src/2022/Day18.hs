@@ -5,12 +5,10 @@ import Data.List (tails)
 import Data.Map qualified as M
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Data.Void (Void)
 import Search (dijkstraSearch)
-import Text.Megaparsec (Parsec)
 import Text.Megaparsec.Byte (string)
 import Text.Megaparsec.Char.Lexer qualified as L
-import Util (allSame, allUnique, fst3, parseOrDie, snd3, thd3)
+import Util (Parser, allSame, allUnique, fst3, parseOrDie, snd3, thd3)
 
 -- (1,1,1) (the point) has faces
 -- for dx = 0, 1, dy = 0, 1, dz = 0, 1
@@ -42,8 +40,6 @@ faces pt =
   ]
   where
     vl = vertices pt
-
-type Parser = Parsec Void T.Text
 
 parsePoint :: Parser (Point3d)
 parsePoint = (,,) <$> L.decimal <* string "," <*> L.decimal <* string "," <*> L.decimal
