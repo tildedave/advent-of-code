@@ -182,6 +182,9 @@ fourth4 f (a, b, c, d) = (a, b, c, f d)
 add4 :: (Num a, Num b, Num c, Num d) => (a, b, c, d) -> (a, b, c, d) -> (a, b, c, d)
 add4 (a, b, c, d) (da, db, dc, dd) = (a + da, b + db, c + dc, d + dd)
 
+sub4 :: (Num a, Num b, Num c, Num d) => (a, b, c, d) -> (a, b, c, d) -> (a, b, c, d)
+sub4 (a, b, c, d) (da, db, dc, dd) = (a - da, b - db, c - dc, d - dd)
+
 mult4 :: (Num a) => (a, a, a, a) -> a -> (a, a, a, a)
 mult4 (a, b, c, d) e = (a * e, b * e, c * e, d * e)
 
