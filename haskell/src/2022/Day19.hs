@@ -282,13 +282,16 @@ nextStates bp ss =
 maxGeodes :: Int -> Blueprint -> Int
 maxGeodes endTime bp =
   let dfs bestSeenSoFar state =
-        let numGeodes = (fth4 (materials state))
-            bestForTime = maybe 0 id (M.lookup (time state) bestSeenSoFar)
+        let numGeodeRobots = (fth4 (robotCount state))
+            numGeodes = (fth4 (materials state))
+            t = (time state)
+            upperBound = numGeodes + numGeodeRobots * t + t * (t - 1) `div` 2
+            final = standPat state
             (shouldCutoff, nextBestSeenSoFar) =
               if
-                | numGeodes > bestForTime -> (False, M.insert (time state) numGeodes bestSeenSoFar)
-                | numGeodes == bestForTime -> (False, bestSeenSoFar)
-                | otherwise -> (True, bestSeenSoFar)
+                | upperBound < bestSeenSoFar -> (True, bestSeenSoFar)
+                | otherwise ->
+                    (False, max bestSeenSoFar (fth4 (materials final)))
          in if shouldCutoff
               then
                 nextBestSeenSoFar
@@ -297,8 +300,19 @@ maxGeodes endTime bp =
                   dfs
                   nextBestSeenSoFar
                   (nextStates bp state)
-   in maybe 0 id $ M.lookup 0 $ dfs (M.empty) (startState endTime)
+   in dfs 0 (startState endTime)
 
+-- | maxGeodes
+-- >>> bp = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+-- >>> maxGeodes 24 bp
+-- 9
+-- >>> maxGeodes 32 bp
+-- 56
+-- >>> bp2 = Blueprint {_id = 2, oreCost = 2, clayCost = 3, obsidianCost = (3,8), geodeCost = (3,12)}
+-- >>> maxGeodes 24 bp2
+-- 12
+-- >>> maxGeodes 32 bp2
+-- 62
 qualityLevel :: Blueprint -> Int
 qualityLevel bp = _id bp * maxGeodes 24 bp
 
@@ -307,4 +321,5 @@ part1 t =
   sum $ map (qualityLevel . parseOrDie parseBlueprint) (T.splitOn "\n" t)
 
 part2 :: T.Text -> Int
-part2 _ = 1
+part2 t =
+  product $ map (maxGeodes 32 . parseOrDie parseBlueprint) (take 3 (T.splitOn "\n" t))
