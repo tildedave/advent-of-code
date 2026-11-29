@@ -1,9 +1,7 @@
 module Day19 where
 
-import Data.Map qualified as M
 import Data.Maybe (catMaybes, fromJust, isJust)
 import Data.Text qualified as T
-import Debug.Trace (trace)
 import Text.Megaparsec.Char (space, string)
 import Text.Megaparsec.Char.Lexer qualified as L
 import Util (Parser, add4, divUpper, first4, fourth4, fth4, mult4, parseOrDie, second4, sub4, third4)
