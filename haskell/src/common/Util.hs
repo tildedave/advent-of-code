@@ -188,6 +188,14 @@ sub4 (a, b, c, d) (da, db, dc, dd) = (a - da, b - db, c - dc, d - dd)
 mult4 :: (Num a) => (a, a, a, a) -> a -> (a, a, a, a)
 mult4 (a, b, c, d) e = (a * e, b * e, c * e, d * e)
 
+divUpper :: (Integral a) => a -> a -> a
+divUpper x y = (x + (y - 1)) `div` y
+
+-- | divUpper
+-- >>> 3 `divUpper` 4
+-- 1
+-- >>> 6 `divUpper` 3
+-- 2
 type Parser = Parsec Void T.Text
 
 parseOrDie :: Parser a -> T.Text -> a

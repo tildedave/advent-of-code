@@ -1,15 +1,15 @@
 module Day19 where
 
-import Data.Graph (buildG)
 import Data.Map qualified as M
 import Data.Maybe (catMaybes, fromJust, isJust)
 import Data.Text qualified as T
+import Debug.Trace (trace)
 import Text.Megaparsec.Char (space, string)
 import Text.Megaparsec.Char.Lexer qualified as L
-import Util (Parser, add4, first4, fourth4, fth4, mult4, parseOrDie, second4, sub4, third4)
+import Util (Parser, add4, divUpper, first4, fourth4, fth4, mult4, parseOrDie, second4, sub4, third4)
 
 data Blueprint = Blueprint
-  { id :: Int,
+  { _id :: Int,
     oreCost :: Int,
     clayCost :: Int,
     obsidianCost :: (Int, Int), -- ore + clay
@@ -19,23 +19,23 @@ data Blueprint = Blueprint
 
 parseBlueprint :: Parser Blueprint
 parseBlueprint = do
-  _id <- string "Blueprint " *> L.decimal <* ":\n" <* space
-  oreCost <- string "Each ore robot costs " *> L.decimal <* " ore.\n" <* space
-  clayCost <- string "Each clay robot costs " *> L.decimal <* " ore.\n" <* space
-  obsidianCost <- (,) <$ string "Each obsidian robot costs " <*> L.decimal <* " ore and " <*> L.decimal <* " clay.\n" <* space
+  _id <- string "Blueprint " *> L.decimal <* ":" <* space
+  oreCost <- string "Each ore robot costs " *> L.decimal <* " ore." <* space
+  clayCost <- string "Each clay robot costs " *> L.decimal <* " ore." <* space
+  obsidianCost <- (,) <$ string "Each obsidian robot costs " <*> L.decimal <* " ore and " <*> L.decimal <* " clay." <* space
   geodeCost <- (,) <$ string "Each geode robot costs " <*> L.decimal <* " ore and " <*> L.decimal <* " obsidian." <* space
 
   pure (Blueprint _id oreCost clayCost obsidianCost geodeCost)
 
 -- | parseBlueprint
 -- >>> parseOrDie parseBlueprint "Blueprint 1:\n  Each ore robot costs 4 ore.\n  Each clay robot costs 2 ore.\n  Each obsidian robot costs 3 ore and 14 clay.\n  Each geode robot costs 2 ore and 7 obsidian."
--- Blueprint {id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+-- Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
 parseInput :: T.Text -> [Blueprint]
 parseInput t = map (parseOrDie parseBlueprint) (T.splitOn "\n\n" t)
 
 -- | parseInput
 -- >>> parseInput "Blueprint 1:\n  Each ore robot costs 4 ore.\n  Each clay robot costs 2 ore.\n  Each obsidian robot costs 3 ore and 14 clay.\n  Each geode robot costs 2 ore and 7 obsidian.\n\nBlueprint 2:\n  Each ore robot costs 2 ore.\n  Each clay robot costs 3 ore.\n  Each obsidian robot costs 3 ore and 8 clay.\n  Each geode robot costs 3 ore and 12 obsidian."
--- [Blueprint {id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)},Blueprint {id = 2, oreCost = 2, clayCost = 3, obsidianCost = (3,8), geodeCost = (3,12)}]
+-- [Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)},Blueprint {_id = 2, oreCost = 2, clayCost = 3, obsidianCost = (3,8), geodeCost = (3,12)}]
 
 -- OK, so this is a search problem, and we need DFS with aggressive cutoffs to solve it.
 -- This was my most difficult problem when I did this in Clojure :-)
@@ -98,14 +98,14 @@ canBuildGeodeRobot (Blueprint _ _ _ _ (oreCost, obsidianCost)) (SearchState (ore
 
 buildGeodeRobot :: Blueprint -> SearchState -> Maybe SearchState
 buildGeodeRobot bp@(Blueprint _ _ _ _ (oreCost, obsidianCost)) state@(SearchState counts robots time) =
-  if canBuildObsidianRobot bp state
+  if canBuildGeodeRobot bp state
     then
       let mats = (third4 (\n -> n - obsidianCost) (first4 (\n -> n - oreCost) (add4 counts robots)))
        in pruneByEndTime $ SearchState {materials = mats, robotCount = (fourth4 (+ 1) robots), time = (time - 1)}
     else Nothing
 
 -- | buildOreRobot
--- >>> exampleBlueprint = Blueprint {id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+-- >>> exampleBlueprint = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
 -- >>> buildOreRobot exampleBlueprint (SearchState (0, 0, 0, 0) (1, 0, 0, 0) 30)
 -- Nothing
 -- >>> buildOreRobot exampleBlueprint (SearchState (4, 0, 0, 0) (1, 0, 0, 0) 30)
@@ -121,7 +121,7 @@ timeToBuildOreRobot :: Blueprint -> SearchState -> Maybe Int
 timeToBuildOreRobot (Blueprint _ oreCost _ _ _) (SearchState (ore, _, _, _) (oreRobots, _, _, _) _) =
   if
     | oreRobots == 0 -> Nothing
-    | otherwise -> Just $ (neededOre + (oreRobots - 1) `div` oreRobots)
+    | otherwise -> Just $ neededOre `divUpper` oreRobots
   where
     neededOre = max (oreCost - ore) 0
 
@@ -129,7 +129,7 @@ timeToBuildClayRobot :: Blueprint -> SearchState -> Maybe Int
 timeToBuildClayRobot (Blueprint _ _ oreCost _ _) (SearchState (ore, _, _, _) (oreRobots, _, _, _) _) =
   if
     | oreRobots == 0 -> Nothing
-    | otherwise -> Just $ (neededOre + (oreRobots - 1) `div` oreRobots)
+    | otherwise -> Just $ neededOre `divUpper` oreRobots
   where
     neededOre = max (oreCost - ore) 0
 
@@ -140,9 +140,7 @@ timeToBuildObsidianRobot (Blueprint _ _ _ (oreCost, clayCost) _) (SearchState (o
     | clayRobots == 0 -> Nothing
     | otherwise ->
         Just $
-          max
-            (neededOre + (oreRobots - 1) `div` oreRobots)
-            (neededClay + (clayRobots - 1) `div` clayRobots)
+          max (neededOre `divUpper` oreRobots) (neededClay `divUpper` clayRobots)
   where
     neededOre = max (oreCost - ore) 0
     neededClay = max (clayCost - clay) 0
@@ -155,8 +153,8 @@ timeToBuildGeodeRobot (Blueprint _ _ _ _ (oreCost, obsidianCost)) (SearchState (
     | otherwise ->
         Just $
           max
-            (neededOre + (oreRobots - 1) `div` oreRobots)
-            (neededObsidian + (obsidianRobots - 1) `div` obsidianRobots)
+            (neededOre `divUpper` oreRobots)
+            (neededObsidian `divUpper` obsidianRobots)
   where
     neededOre = max (oreCost - ore) 0
     neededObsidian = max (obsidianCost - obsidian) 0
@@ -173,8 +171,13 @@ nextBuildObsidianRobot bp ss = timeToBuildObsidianRobot bp ss >>= (tickMany ss) 
 nextBuildGeodeRobot :: Blueprint -> SearchState -> Maybe SearchState
 nextBuildGeodeRobot bp ss = timeToBuildGeodeRobot bp ss >>= (tickMany ss) >>= buildGeodeRobot bp
 
--- | More complex building transitions
--- >>> exampleBlueprint = Blueprint {id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+standPat :: SearchState -> SearchState
+standPat ss = fromJust $ tickMany ss (time ss)
+
+--    in final {materials = add4 (materials final) (robotCount final)}
+
+-- | Transition examples from problem description (Blueprint 1)
+-- >>> exampleBlueprint = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
 -- >>> timeToBuildOreRobot exampleBlueprint (SearchState (0, 0, 0, 0) (1, 0, 0, 0) 0)
 -- Just 4
 -- >>> timeToBuildClayRobot exampleBlueprint (SearchState (0, 0, 0, 0) (1, 0, 0, 0) 0)
@@ -183,23 +186,33 @@ nextBuildGeodeRobot bp ss = timeToBuildGeodeRobot bp ss >>= (tickMany ss) >>= bu
 -- Just 0
 -- >>> timeToBuildClayRobot exampleBlueprint (SearchState (10, 0, 0, 0) (1, 0, 0, 0) 0)
 -- Just 0
--- >>> nextBuildClayRobot exampleBlueprint (SearchState (0, 0, 0, 0) (1, 0, 0, 0) 30)
--- Just (SearchState {materials = (1,0,0,0), robotCount = (1,1,0,0), time = 27})
--- >>> nextBuildClayRobot exampleBlueprint (SearchState (1, 0, 0, 0) (1, 1, 0, 0) 27)
--- Just (SearchState {materials = (1,2,0,0), robotCount = (1,2,0,0), time = 25})
--- >>> nextBuildClayRobot exampleBlueprint (SearchState (1, 2, 0, 0) (1, 2, 0, 0) 25)
--- Just (SearchState {materials = (1,6,0,0), robotCount = (1,3,0,0), time = 23})
+-- >>> nextBuildClayRobot exampleBlueprint (SearchState (0, 0, 0, 0) (1, 0, 0, 0) 24)
+-- Just (SearchState {materials = (1,0,0,0), robotCount = (1,1,0,0), time = 21})
+-- >>> nextBuildClayRobot exampleBlueprint (SearchState (1, 0, 0, 0) (1, 1, 0, 0) 21)
+-- Just (SearchState {materials = (1,2,0,0), robotCount = (1,2,0,0), time = 19})
+-- >>> nextBuildClayRobot exampleBlueprint (SearchState (1, 2, 0, 0) (1, 2, 0, 0) 19)
+-- Just (SearchState {materials = (1,6,0,0), robotCount = (1,3,0,0), time = 17})
+-- >>> nextBuildObsidianRobot exampleBlueprint (SearchState (1,6,0,0) (1,3,0,0) 17)
+-- Just (SearchState {materials = (2,4,0,0), robotCount = (1,3,1,0), time = 13})
+-- >>> nextBuildClayRobot exampleBlueprint (SearchState (2,4,0,0) (1,3,1,0) 13)
+-- Just (SearchState {materials = (1,7,1,0), robotCount = (1,4,1,0), time = 12})
+-- >>> nextBuildObsidianRobot exampleBlueprint (SearchState (1,7,1,0) (1,4,1,0) 12)
+-- Just (SearchState {materials = (1,5,4,0), robotCount = (1,4,2,0), time = 9})
+-- >>> nextBuildGeodeRobot exampleBlueprint (SearchState (1,5,4,0) (1,4,2,0) 9)
+-- Just (SearchState {materials = (2,17,3,0), robotCount = (1,4,2,1), time = 6})
+-- >>> nextBuildGeodeRobot exampleBlueprint (SearchState (2,17,3,0) (1,4,2,1) 6)
+-- Just (SearchState {materials = (3,29,2,3), robotCount = (1,4,2,2), time = 3})
+-- >>> standPat (SearchState (3,29,2,3) (1,4,2,2) 3)
+-- SearchState {materials = (6,41,8,9), robotCount = (1,4,2,2), time = 0}
 startState :: Int -> SearchState
 startState endTime = SearchState {materials = (0, 0, 0, 0), robotCount = (1, 0, 0, 0), time = endTime}
 
-standPat :: SearchState -> SearchState
-standPat ss = fromJust $ tickMany ss (time ss)
-
-finalGeodes :: SearchState -> Int
-finalGeodes ss =
-  fth4 $ add4 (materials final) (robotCount final)
-  where
-    final = standPat ss
+-- finalGeodes :: SearchState -> Int
+-- finalGeodes ss =
+--     ss { materials = add4 (materials final) (robotCount final) }
+--   fth4 $ add4 (materials final) (robotCount final)
+--   where
+--     final = standPat ss
 
 previousResources :: SearchState -> SearchState
 previousResources (SearchState counts robots time) =
@@ -209,19 +222,28 @@ previousResources (SearchState counts robots time) =
 -- | previousResources
 -- >>> previousResources (SearchState {materials = (1,2,0,0), robotCount = (1,2,0,0), time = 25})
 -- SearchState {materials = (0,0,0,0), robotCount = (1,2,0,0), time = 26}
-invalidateIfTrue :: (SearchState -> Bool) -> SearchState -> Maybe SearchState
-invalidateIfTrue f ss = if f ss then Just ss else Nothing
+couldHaveBuiltOreRobot :: Blueprint -> SearchState -> Bool
+couldHaveBuiltOreRobot bp ss = canBuildOreRobot bp (previousResources ss)
+
+couldHaveBuiltClayRobot :: Blueprint -> SearchState -> Bool
+couldHaveBuiltClayRobot bp ss = canBuildClayRobot bp (previousResources ss)
+
+couldHaveBuiltObsidianRobot :: Blueprint -> SearchState -> Bool
+couldHaveBuiltObsidianRobot bp ss = canBuildObsidianRobot bp (previousResources ss)
+
+couldHaveBuiltGeodeRobot :: Blueprint -> SearchState -> Bool
+couldHaveBuiltGeodeRobot bp ss = canBuildGeodeRobot bp (previousResources ss)
 
 -- | invalidateIfTrue
--- >>> bp = Blueprint {id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+-- >>> bp = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
 -- >>> ss = SearchState (4, 15, 0, 0) (1, 3, 0, 0) 14
--- >>> (nextBuildOreRobot bp ss) >>= (invalidateIfTrue (canBuildOreRobot bp))
--- Nothing
+-- >>> canBuildOreRobot bp ss
+-- True
 
 -- | standPat
--- >>> exampleBlueprint = Blueprint {id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
--- >>> finalGeodes (SearchState (3, 29, 2, 3) (1, 4, 2, 2) 2)
--- 9
+-- >>> bp = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+-- >>> standPat (SearchState (3, 29, 2, 3) (1, 4, 2, 2) 3)
+-- SearchState {materials = (6,41,8,9), robotCount = (1,4,2,2), time = 0}
 nextStates :: Blueprint -> SearchState -> [SearchState]
 nextStates bp ss =
   if
@@ -231,13 +253,25 @@ nextStates bp ss =
         -- I imagine invalidating the geode build isn't important
         -- note here: invalidation is invalidating a potentially fast-forwarded state
         catMaybes
-          [ nextBuildGeodeRobot bp ss >>= invalidateIfTrue (canBuildGeodeRobot bp),
-            nextBuildObsidianRobot bp ss >>= invalidateIfTrue (canBuildObsidianRobot bp),
-            nextBuildClayRobot bp ss >>= invalidateIfTrue (canBuildClayRobot bp),
-            nextBuildOreRobot bp ss >>= invalidateIfTrue (canBuildOreRobot bp)
+          [ nextBuildGeodeRobot bp ss,
+            nextBuildObsidianRobot bp ss,
+            nextBuildClayRobot bp ss,
+            nextBuildOreRobot bp ss,
+            --   [ if couldHaveBuiltGeodeRobot bp ss then Nothing else nextBuildGeodeRobot bp ss,
+            --     if couldHaveBuiltObsidianRobot bp ss then Nothing else nextBuildObsidianRobot bp ss,
+            --     if couldHaveBuiltClayRobot bp ss then Nothing else nextBuildClayRobot bp ss,
+            --     if couldHaveBuiltOreRobot bp ss then Nothing else nextBuildOreRobot bp ss,
+            if (time ss) == 0 then Nothing else Just $ standPat ss
           ]
   where
     buildGeode = buildGeodeRobot bp ss
+
+-- | nextStates
+-- >>> bp = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
+-- >>> nextStates bp (standPat (SearchState (3, 29, 2, 3) (1, 4, 2, 2) 2))
+-- []
+-- >>> nextStates bp (SearchState (0, 0, 0, 0) (1, 0, 0, 0) 24)
+-- [SearchState {materials = (1,0,0,0), robotCount = (1,1,0,0), time = 21},SearchState {materials = (1,0,0,0), robotCount = (2,0,0,0), time = 19},SearchState {materials = (24,0,0,0), robotCount = (1,0,0,0), time = 0}]
 
 -- OK now we write a DFS with a cutoff algo.  I can't remember what I ended up
 -- doing for my Clojure solution but this was the hardest by far of the year IIRC.
@@ -248,3 +282,33 @@ nextStates bp ss =
 
 -- keeping track of visited states doesn't matter
 -- depthFirstSearch state bestGeodesByTime =
+
+maxGeodes :: Int -> Blueprint -> Int
+maxGeodes endTime bp =
+  let dfs bestSeenSoFar state =
+        let numGeodes = (fth4 (materials state))
+            bestForTime = maybe 0 id (M.lookup (time state) bestSeenSoFar)
+            (shouldCutoff, nextBestSeenSoFar) =
+              if
+                | numGeodes > bestForTime -> (False, M.insert (time state) numGeodes bestSeenSoFar)
+                | numGeodes == bestForTime -> (False, bestSeenSoFar)
+                | otherwise -> (True, bestSeenSoFar)
+         in if shouldCutoff
+              then
+                nextBestSeenSoFar
+              else
+                foldl'
+                  dfs
+                  nextBestSeenSoFar
+                  (nextStates bp state)
+   in maybe 0 id $ M.lookup 0 $ dfs (M.empty) (startState endTime)
+
+qualityLevel :: Blueprint -> Int
+qualityLevel bp = _id bp * maxGeodes 24 bp
+
+part1 :: T.Text -> Int
+part1 t =
+  sum $ map (qualityLevel . parseOrDie parseBlueprint) (T.splitOn "\n" t)
+
+part2 :: T.Text -> Int
+part2 _ = 1
