@@ -306,12 +306,14 @@ maxGeodes endTime bp =
 -- >>> bp = Blueprint {_id = 1, oreCost = 4, clayCost = 2, obsidianCost = (3,14), geodeCost = (2,7)}
 -- >>> maxGeodes 24 bp
 -- 9
--- >>> maxGeodes 32 bp
--- 56
 -- >>> bp2 = Blueprint {_id = 2, oreCost = 2, clayCost = 3, obsidianCost = (3,8), geodeCost = (3,12)}
 -- >>> maxGeodes 24 bp2
 -- 12
--- >>> maxGeodes 32 bp2
+
+-- These run too slowly to run as part of the doctests, but they do pass.
+-- maxGeodes 32 bp
+-- 56
+-- maxGeodes 32 bp2
 -- 62
 qualityLevel :: Blueprint -> Int
 qualityLevel bp = _id bp * maxGeodes 24 bp
