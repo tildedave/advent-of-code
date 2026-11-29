@@ -10,7 +10,7 @@ import Util (modPositive, parseOrDie)
 parseFile :: T.Text -> [Int]
 parseFile t = map (parseOrDie (L.signed (pure ()) L.decimal)) (T.splitOn "\n" t)
 
-rearrange :: Int -> [Int] -> [Int]
+rearrange :: (Eq a) => a -> [a] -> [a]
 rearrange a l =
   let idx = fromJust $ findIndex (== a) l
       (hd, tl) = splitAt idx l
@@ -26,13 +26,13 @@ rearrange a l =
 -- | rearrange
 -- >>> rearrange (-3) [1,2,-3,3,-2,0,4]
 -- [-3,3,-2,0,4,1,2]
-mix :: Int -> [Int] -> [Int]
-mix a l =
+mix :: (Int, Int) -> [(Int, Int)] -> [(Int, Int)]
+mix (idx, a) l =
   let newIdx = modPositive a ((length l) - 1)
       (pref, suff) = splitAt (newIdx + 1) l'
-   in drop 1 pref ++ [a] ++ suff
+   in drop 1 pref ++ [(idx, a)] ++ suff
   where
-    l' = rearrange a l
+    l' = rearrange (idx, a) l
 
 -- | mix
 -- >>> mix (1) [1,2,-3,3,-2,0,4]
@@ -56,14 +56,14 @@ mix a l =
 part1 :: T.Text -> Int
 part1 t =
   let encrypted = foldl' (flip mix) file file
-      zeroIdx = fromJust $ findIndex (== 0) encrypted
+      zeroIdx = fromJust $ findIndex (\x -> snd x == 0) encrypted
    in sum
-        [ (encrypted !! (modPositive (zeroIdx + 1000) l)),
-          (encrypted !! (modPositive (zeroIdx + 2000) l)),
-          (encrypted !! (modPositive (zeroIdx + 3000) l))
+        [ (snd $ encrypted !! (modPositive (zeroIdx + 1000) l)),
+          (snd $ encrypted !! (modPositive (zeroIdx + 2000) l)),
+          (snd $ encrypted !! (modPositive (zeroIdx + 3000) l))
         ]
   where
-    file = parseFile t
+    file = zip [0 ..] (parseFile t)
     l = length file
 
 -- | part1
@@ -72,14 +72,14 @@ part1 t =
 part2 :: T.Text -> Int
 part2 t =
   let encrypted = iterate (\f -> foldl' (flip mix) f file) file !! 10
-      zeroIdx = fromJust $ findIndex (== 0) encrypted
+      zeroIdx = fromJust $ findIndex (\x -> snd x == 0) encrypted
    in sum
-        [ (encrypted !! (modPositive (zeroIdx + 1000) l)),
-          (encrypted !! (modPositive (zeroIdx + 2000) l)),
-          (encrypted !! (modPositive (zeroIdx + 3000) l))
+        [ (snd $ encrypted !! (modPositive (zeroIdx + 1000) l)),
+          (snd $ encrypted !! (modPositive (zeroIdx + 2000) l)),
+          (snd $ encrypted !! (modPositive (zeroIdx + 3000) l))
         ]
   where
-    file = (* 811589153) <$> parseFile t
+    file = zip [0 ..] $ (* 811589153) <$> parseFile t
     l = length file
 
 -- | part2
