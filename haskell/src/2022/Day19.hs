@@ -253,14 +253,10 @@ nextStates bp ss =
         -- I imagine invalidating the geode build isn't important
         -- note here: invalidation is invalidating a potentially fast-forwarded state
         catMaybes
-          [ nextBuildGeodeRobot bp ss,
-            nextBuildObsidianRobot bp ss,
-            nextBuildClayRobot bp ss,
-            nextBuildOreRobot bp ss,
-            --   [ if couldHaveBuiltGeodeRobot bp ss then Nothing else nextBuildGeodeRobot bp ss,
-            --     if couldHaveBuiltObsidianRobot bp ss then Nothing else nextBuildObsidianRobot bp ss,
-            --     if couldHaveBuiltClayRobot bp ss then Nothing else nextBuildClayRobot bp ss,
-            --     if couldHaveBuiltOreRobot bp ss then Nothing else nextBuildOreRobot bp ss,
+          [ if couldHaveBuiltGeodeRobot bp ss then Nothing else nextBuildGeodeRobot bp ss,
+            if couldHaveBuiltObsidianRobot bp ss then Nothing else nextBuildObsidianRobot bp ss,
+            if couldHaveBuiltClayRobot bp ss then Nothing else nextBuildClayRobot bp ss,
+            if couldHaveBuiltOreRobot bp ss then Nothing else nextBuildOreRobot bp ss,
             if (time ss) == 0 then Nothing else Just $ standPat ss
           ]
   where
