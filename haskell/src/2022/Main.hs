@@ -14,6 +14,7 @@ import Day18 (part1, part2)
 import Day19 (part1, part2)
 import Day2 (part1, part2)
 import Day20 (part1, part2)
+import Day21 (part1, part2)
 import Day3 (part1, part2)
 import Day4 (part1, part2)
 import Day5 (part1, part2)
@@ -69,5 +70,7 @@ main = do
     ["day19", "2"] -> printf "%d\n" (Day19.part2 contents)
     ["day20", "1"] -> printf "%d\n" (Day20.part1 contents)
     ["day20", "2"] -> printf "%d\n" (Day20.part2 contents)
+    ["day21", "1"] -> printf "%d\n" (Day21.part1 contents)
+    ["day21", "2"] -> printf "%d\n" (Day21.part2 contents)
     _ -> do
       putStrLn "Not found"

@@ -4,11 +4,10 @@ import Data.List
 import Data.Maybe (mapMaybe)
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Data.Void
-import Text.Megaparsec
 import Text.Megaparsec qualified as Parsec
 import Text.Megaparsec.Char
 import Text.Megaparsec.Char.Lexer qualified as L
+import Util (Parser, parseOrDie)
 
 -- OK so for each beacon we sweep across the given line and mark anything
 -- closer than the closest beacon as impossible
@@ -60,10 +59,6 @@ merge i1 i2 =
 -- the impossible interval based on what's left over.  this seems reasonable
 -- what I'll try to do here is create a tree of these then compact the intervals
 
--- Void = no error messages
--- Text = type of input stream
-type Parser = Parsec Void T.Text
-
 pLine :: Parser (Coord Integer, Coord Integer)
 pLine = do
   _ <- string "Sensor at x="
@@ -77,16 +72,16 @@ pLine = do
   return ((x, y), (cx, cy))
 
 -- | pLine
--- >>> parseTest pLine "Sensor at x=2, y=18: closest beacon is at x=-2, y=15"
+-- >>> parseOrDie pLine "Sensor at x=2, y=18: closest beacon is at x=-2, y=15"
 -- ((2,18),(-2,15))
--- >>> parseTest pLine "Sensor at x=1115220, y=1782338: closest beacon is at x=1111304, y=1535696"
+-- >>> parseOrDie pLine "Sensor at x=1115220, y=1782338: closest beacon is at x=1111304, y=1535696"
 -- ((1115220,1782338),(1111304,1535696))
 
 -- actual usage:
 -- a = Parsec.parse pLine
 
-ruledOutInterval :: (Num a, Ord a) => Coord a -> Coord a -> a -> Maybe (Interval a)
-ruledOutInterval (x, y) (bx, by) destY =
+ruledOutInterval :: (Num a, Ord a) => a -> Coord a -> Coord a -> Maybe (Interval a)
+ruledOutInterval destY (x, y) (bx, by) =
   let beaconDistance = manhattanDistance (x, y) (bx, by)
       distToLine = manhattanDistance (x, y) (x, destY)
       diff = beaconDistance - distToLine
@@ -100,10 +95,7 @@ mergeIntervalIn (x : xs) i =
   if overlaps x i then mergeIntervalIn xs (merge x i) else x : (mergeIntervalIn xs i)
 
 lineToImpossibilityInterval :: Integer -> T.Text -> Maybe (Interval Integer)
-lineToImpossibilityInterval y t =
-  case Parsec.parse pLine "source" t of
-    Right (c1, c2) -> ruledOutInterval c1 c2 y
-    Left e -> error $ "parse error :-( " ++ show e
+lineToImpossibilityInterval y t = (uncurry (ruledOutInterval y)) $ parseOrDie pLine t
 
 -- | lineToImpossibilityInterval
 -- >>> lineToImpossibilityInterval 10 "Sensor at x=2, y=18: closest beacon is at x=-2, y=15"

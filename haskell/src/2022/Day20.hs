@@ -24,7 +24,7 @@ rearrange a l =
 -- new index: n
 
 -- | rearrange
--- >>> rearrange (-3) [1,2,-3,3,-2,0,4]
+-- >>> rearrange (-3 :: Int) [1,2,-3,3,-2,0,4]
 -- [-3,3,-2,0,4,1,2]
 mix :: (Int, Int) -> [(Int, Int)] -> [(Int, Int)]
 mix (idx, a) l =
@@ -35,7 +35,9 @@ mix (idx, a) l =
     l' = rearrange (idx, a) l
 
 -- | mix
--- >>> mix (1) [1,2,-3,3,-2,0,4]
+
+-- I broke these when I moved to tuples
+-- >>> mix (1) (zip [0..] [1,2,-3,3,-2,0,4]
 -- [2,1,-3,3,-2,0,4]
 -- >>> mix (2) [2, 1, -3, 3, -2, 0, 4]
 -- [1,-3,2,3,-2,0,4]
