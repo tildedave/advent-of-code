@@ -3,7 +3,6 @@ module Day22 where
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
-import Debug.Trace (trace)
 import Text.Megaparsec (choice, some)
 import Text.Megaparsec.Char (char)
 import Text.Megaparsec.Char.Lexer qualified as L
@@ -11,13 +10,7 @@ import Util (Coord2d, Grid, Parser, bounds, fst3, gridAt, parseGrid, parseOrDie)
 
 -- OK this was one of my favorite problems when I did it in Clojure
 -- That said I feel like my solution for it was a bit complex, and it took me
--- two nights. I will try something that is in spirit similar, e.g. not
--- hardcoding the answer for the puzzle input.  (I could of course do that.)
-
--- It feels like every coord (x,y) has the same value / grid size.
--- Then the challenge is stepping off a face, what is your destination face?
--- I spent most of my Clojure code building a transition map between faces.
--- I have to believe I have to it more simply on take 2.
+-- two nights.
 
 data Direction = Rightwards | Upwards | Downwards | Leftwards deriving (Show)
 
@@ -123,6 +116,14 @@ _part1 t gridSize =
 -- 6032
 part1 :: T.Text -> Int
 part1 t = _part1 t 100
+
+-- part2: we need to categorize a coord as within a grid "section" and if we
+-- step between grids, we change orientation, sometimes.
+-- all we know are which grids directly connect to one another.
+-- https://www.ericburden.work/blog/2022/12/26/advent-of-code-2022-day-22/ hardcodes the cube
+-- https://jactl.io/blog/2023/05/08/advent-of-code-2022-day22.html is generic
+-- https://github.com/bozdoz/advent-of-code-2022/blob/main/BLOG.md#day-22
+-- I guess these are all similar to my generic approach in Clojure.
 
 part2 :: T.Text -> Int
 part2 _ = 1
