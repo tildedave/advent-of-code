@@ -68,7 +68,7 @@ type Grid k a = M.Map k a
 gridCoords :: Grid k a -> [k]
 gridCoords = M.keys
 
-parseGridContents :: (Char -> a) -> [T.Text] -> M.Map Coord2d a
+parseGridContents :: (Char -> a) -> [T.Text] -> Grid Coord2d a
 parseGridContents f =
   foldr
     ( \(y :: Int, t) acc ->
@@ -83,7 +83,7 @@ parseGridContents f =
 -- unexpected: maximum works for tuples
 -- Note - bounds are inclusive, <= maxx etc
 bounds :: Grid Coord2d a -> Coord2d
-bounds = maximum . M.keys
+bounds g = (maximum (fst <$> M.keys g), maximum (snd <$> M.keys g))
 
 parseGrid :: (Char -> a) -> T.Text -> Grid Coord2d a
 parseGrid f l = parseGridContents f $ T.splitOn "\n" l
