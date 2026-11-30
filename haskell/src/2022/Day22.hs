@@ -4,7 +4,6 @@ import Data.Map qualified as M
 import Data.Maybe (fromJust)
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Debug.Trace (trace)
 import Text.Megaparsec (choice, some)
 import Text.Megaparsec.Char (char)
 import Text.Megaparsec.Char.Lexer qualified as L
@@ -207,13 +206,22 @@ ingressCoords :: ProblemConfig -> ((Int, Int), Direction) -> [(Int, Int)]
 ingressCoords config (fcoords, dir) =
   egressCoords config (fcoords, turnLeft $ turnLeft dir)
 
+maybeReverse :: Direction -> Direction -> [a] -> [a]
+maybeReverse dir dir' l =
+  if
+    | dir `elem` [Leftwards, Downwards] ->
+        if dir' `elem` [Upwards, Rightwards] then reverse l else l
+    | dir `elem` [Upwards, Rightwards] ->
+        if dir' `elem` [Leftwards, Downwards] then reverse l else l
+    | otherwise -> error "impossible"
+
 coordAdjacencyMap :: ProblemConfig -> AdjacencyMap
 coordAdjacencyMap config =
   M.fromList $
     concat
       [ zip
           ((\c -> (c, dir)) <$> (egressCoords config (face, dir)))
-          ((\c -> (c, dir')) <$> (ingressCoords config (face', dir')))
+          (maybeReverse dir dir' $ (\c -> (c, dir')) <$> (ingressCoords config (face', dir')))
       | ((face, dir), (face', dir')) <- M.toList faceMap
       ]
   where
@@ -221,9 +229,6 @@ coordAdjacencyMap config =
 
 -- EZ
 
--- | parseInstructions
--- >>> parseOrDie (some parseInstruction) "10R5L5R10L4R5L5"
--- [Forward 10,TurnRight,Forward 5,TurnLeft,Forward 5,TurnRight,Forward 10,TurnLeft,Forward 4,TurnRight,Forward 5,TurnLeft,Forward 5]
 walkPart2 :: ProblemConfig -> AdjacencyMap -> Int -> (Coord2d, Direction) -> (Coord2d, Direction)
 walkPart2 config@(grid, _, _) adjacencyM numSteps ((x, y), dir) =
   if numSteps == 0
