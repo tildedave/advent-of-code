@@ -1,11 +1,10 @@
 module Day22 where
 
-import Data.Bifunctor (Bifunctor (bimap))
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
-import Data.Ord (Down (Down))
 import Data.Set qualified as S
 import Data.Text qualified as T
+import Debug.Trace (trace)
 import Text.Megaparsec (choice, some)
 import Text.Megaparsec.Char (char)
 import Text.Megaparsec.Char.Lexer qualified as L
@@ -99,7 +98,7 @@ process config (coord, direction) instruction =
 
 startPosition :: ProblemConfig -> (Coord2d, Direction)
 startPosition config =
-  ([(0, y) | y <- [0 ..], M.member (0, y) (fst3 config)] !! 0, Rightwards)
+  ([(x, 0) | x <- [0 ..], M.member (x, 0) (fst3 config)] !! 0, Rightwards)
 
 _part1 :: T.Text -> Int -> Int
 _part1 t gridSize =
@@ -118,7 +117,7 @@ _part1 t gridSize =
 -- >>> _part1 exampleInput 4
 -- 6032
 part1 :: T.Text -> Int
-part1 t = _part1 t 100
+part1 t = _part1 t 50
 
 -- part2: we need to categorize a coord as within a grid "section" and if we
 -- step between grids, we change orientation, sometimes.
@@ -138,9 +137,7 @@ faces :: ProblemConfig -> S.Set (Int, Int)
 faces (grid, gridSize, _) =
   S.fromList $ (coordFace gridSize) <$> M.keys grid
 
-type Face = (Int, Int)
-
-type AdjacencyMap = M.Map (Face, Direction) (Face, Direction)
+type AdjacencyMap = M.Map (Coord2d, Direction) (Coord2d, Direction)
 
 initialAdjacencyMap :: ProblemConfig -> AdjacencyMap
 initialAdjacencyMap config =
@@ -157,8 +154,8 @@ initialAdjacencyMap config =
 -- same idea as Clojure, create the rest of the connections via the
 -- sequences Right, Forward, Right and Left, Forward, Left.
 
-stepAdjacencyMap :: ProblemConfig -> AdjacencyMap -> AdjacencyMap
-stepAdjacencyMap config initial =
+stepFaceAdjacencyMap :: ProblemConfig -> AdjacencyMap -> AdjacencyMap
+stepFaceAdjacencyMap config initial =
   M.union initial $
     M.fromList $
       [ ((face, dir), (face', turnRight dir'))
@@ -184,11 +181,12 @@ stepAdjacencyMap config initial =
     faceList = S.toList f
     dirList = [Upwards, Leftwards, Downwards, Rightwards]
 
-adjacencyMap :: ProblemConfig -> AdjacencyMap
-adjacencyMap config =
+-- run stepAdjacencyMap until we get everything (this works)
+faceAdjacencyMap :: ProblemConfig -> AdjacencyMap
+faceAdjacencyMap config =
   ( dropWhile
       (\m -> S.isProperSubsetOf (M.keysSet m) allFacesAndDirections)
-      $ iterate (stepAdjacencyMap config) (initialAdjacencyMap config)
+      $ iterate (stepFaceAdjacencyMap config) (initialAdjacencyMap config)
   )
     !! 0
   where
@@ -197,17 +195,80 @@ adjacencyMap config =
     dirList = [Upwards, Leftwards, Downwards, Rightwards]
     allFacesAndDirections = S.fromList [(face, d) | face <- faceList, d <- dirList]
 
--- constructing this by hand also sucks wow
--- adjacencyMapExample :: AdjacencyMap
--- adjacencyMapExample =
---   M.fromList
---     [ (((0, 1), Rightwards), ((0, 2), Rightwards)),
---       -- (((0, 1), Upwards), (2, 0)),
---       (((0, 1), Downwards), ((2, 2), Upwards)),
---       (((0, 1), Leftwards), ((3, 3))
---     ]
+egressCoords :: ProblemConfig -> ((Int, Int), Direction) -> [(Int, Int)]
+egressCoords (_, gridSize, _) ((fx, fy), dir) =
+  case dir of
+    Upwards -> [(x, gridSize * fy) | x <- [fx * gridSize .. (fx + 1) * gridSize - 1]]
+    Rightwards -> [(gridSize * (fx + 1) - 1, y) | y <- [fy * gridSize .. (fy + 1) * gridSize - 1]]
+    Leftwards -> [(gridSize * fx, y) | y <- [fy * gridSize .. (fy + 1) * gridSize - 1]]
+    Downwards -> [(x, gridSize * (fy + 1) - 1) | x <- [fx * gridSize .. (fx + 1) * gridSize - 1]]
 
--- bimap
+ingressCoords :: ProblemConfig -> ((Int, Int), Direction) -> [(Int, Int)]
+ingressCoords config (fcoords, dir) =
+  egressCoords config (fcoords, turnLeft $ turnLeft dir)
 
+coordAdjacencyMap :: ProblemConfig -> AdjacencyMap
+coordAdjacencyMap config =
+  M.fromList $
+    concat
+      [ zip
+          ((\c -> (c, dir)) <$> (egressCoords config (face, dir)))
+          ((\c -> (c, dir')) <$> (ingressCoords config (face', dir')))
+      | ((face, dir), (face', dir')) <- M.toList faceMap
+      ]
+  where
+    faceMap = faceAdjacencyMap config
+
+-- EZ
+
+-- | parseInstructions
+-- >>> parseOrDie (some parseInstruction) "10R5L5R10L4R5L5"
+-- [Forward 10,TurnRight,Forward 5,TurnLeft,Forward 5,TurnRight,Forward 10,TurnLeft,Forward 4,TurnRight,Forward 5,TurnLeft,Forward 5]
+walkPart2 :: ProblemConfig -> AdjacencyMap -> Int -> (Coord2d, Direction) -> (Coord2d, Direction)
+walkPart2 config@(grid, _, _) adjacencyM numSteps ((x, y), dir) =
+  if numSteps == 0
+    then
+      ((x, y), dir)
+    else
+      let (nx', ny') = (x + dx, y + dy)
+          ((nx, ny), nd) =
+            if M.member (nx', ny') grid
+              then
+                ((nx', ny'), dir)
+              else fromJust $ M.lookup ((x, y), dir) adjacencyM
+       in if
+            | '#' == (fromJust $ (gridAt (nx, ny) grid)) -> ((x, y), dir)
+            | otherwise -> walkPart2 config adjacencyM (numSteps - 1) $ ((nx, ny), nd)
+  where
+    (dx, dy) = case dir of
+      Leftwards -> (-1, 0)
+      Upwards -> (0, -1)
+      Downwards -> (0, 1)
+      Rightwards -> (1, 0)
+
+processPart2 :: ProblemConfig -> AdjacencyMap -> (Coord2d, Direction) -> Instruction -> (Coord2d, Direction)
+processPart2 config adjacencyM (coord, direction) instruction =
+  case instruction of
+    TurnLeft -> (coord, turnLeft direction)
+    TurnRight -> (coord, turnRight direction)
+    Forward n -> (walkPart2 config adjacencyM n (coord, direction))
+
+_part2 :: T.Text -> Int -> Int
+_part2 t gridSize =
+  let (config, instructions) = parseInput gridSize t
+      adjacencyM = coordAdjacencyMap config
+      ((x, y), dir) = foldl' (processPart2 config adjacencyM) (startPosition config) instructions
+   in 4 * (x + 1)
+        + 1000 * (y + 1)
+        + ( case dir of
+              Rightwards -> 0
+              Downwards -> 1
+              Leftwards -> 2
+              Upwards -> 3
+          )
+
+-- | part2
+-- >>> _part2 exampleInput 4
+-- 5031
 part2 :: T.Text -> Int
-part2 _ = 1
+part2 t = _part2 t 50
