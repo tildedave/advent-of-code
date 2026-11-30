@@ -1,7 +1,10 @@
 module Day22 where
 
+import Data.Bifunctor (Bifunctor (bimap))
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
+import Data.Ord (Down (Down))
+import Data.Set qualified as S
 import Data.Text qualified as T
 import Text.Megaparsec (choice, some)
 import Text.Megaparsec.Char (char)
@@ -12,7 +15,7 @@ import Util (Coord2d, Grid, Parser, bounds, fst3, gridAt, parseGrid, parseOrDie)
 -- That said I feel like my solution for it was a bit complex, and it took me
 -- two nights.
 
-data Direction = Rightwards | Upwards | Downwards | Leftwards deriving (Show)
+data Direction = Rightwards | Upwards | Downwards | Leftwards deriving (Show, Eq, Ord)
 
 data Instruction = TurnRight | TurnLeft | Forward Int deriving (Show)
 
@@ -124,6 +127,87 @@ part1 t = _part1 t 100
 -- https://jactl.io/blog/2023/05/08/advent-of-code-2022-day22.html is generic
 -- https://github.com/bozdoz/advent-of-code-2022/blob/main/BLOG.md#day-22
 -- I guess these are all similar to my generic approach in Clojure.
+
+-- main idea is to create an adjacency map from faces -> direction, other face
+
+coordFace :: Int -> Coord2d -> (Int, Int)
+coordFace gridSize (x, y) =
+  (x `div` gridSize, y `div` gridSize)
+
+faces :: ProblemConfig -> S.Set (Int, Int)
+faces (grid, gridSize, _) =
+  S.fromList $ (coordFace gridSize) <$> M.keys grid
+
+type Face = (Int, Int)
+
+type AdjacencyMap = M.Map (Face, Direction) (Face, Direction)
+
+initialAdjacencyMap :: ProblemConfig -> AdjacencyMap
+initialAdjacencyMap config =
+  M.fromList $
+    [(((x, y), Leftwards), ((x - 1, y), Leftwards)) | (x, y) <- faceList, S.member (x - 1, y) f]
+      ++ [(((x, y), Rightwards), ((x + 1, y), Rightwards)) | (x, y) <- faceList, S.member (x + 1, y) f]
+      ++ [(((x, y), Upwards), ((x, y - 1), Upwards)) | (x, y) <- faceList, S.member (x, y - 1) f]
+      ++ [(((x, y), Downwards), ((x, y + 1), Downwards)) | (x, y) <- faceList, S.member (x, y + 1) f]
+  where
+    f = faces config
+    faceList = S.toList f
+
+-- these are the easy connections
+-- same idea as Clojure, create the rest of the connections via the
+-- sequences Right, Forward, Right and Left, Forward, Left.
+
+stepAdjacencyMap :: ProblemConfig -> AdjacencyMap -> AdjacencyMap
+stepAdjacencyMap config initial =
+  M.union initial $
+    M.fromList $
+      [ ((face, dir), (face', turnRight dir'))
+      | dir <- dirList,
+        face <- faceList,
+        not $ M.member (face, dir) initial,
+        Just (face', dir') <-
+          [ M.lookup (face, (turnRight dir)) initial
+              >>= (\(newFace, newDir) -> M.lookup (newFace, (turnLeft newDir)) initial)
+          ]
+      ]
+        ++ [ ((face, dir), (face', turnLeft dir'))
+           | dir <- dirList,
+             face <- faceList,
+             not $ M.member (face, dir) initial,
+             Just (face', dir') <-
+               [ M.lookup (face, (turnLeft dir)) initial
+                   >>= (\(newFace, newDir) -> M.lookup (newFace, (turnRight newDir)) initial)
+               ]
+           ]
+  where
+    f = faces config
+    faceList = S.toList f
+    dirList = [Upwards, Leftwards, Downwards, Rightwards]
+
+adjacencyMap :: ProblemConfig -> AdjacencyMap
+adjacencyMap config =
+  ( dropWhile
+      (\m -> S.isProperSubsetOf (M.keysSet m) allFacesAndDirections)
+      $ iterate (stepAdjacencyMap config) (initialAdjacencyMap config)
+  )
+    !! 0
+  where
+    f = faces config
+    faceList = S.toList f
+    dirList = [Upwards, Leftwards, Downwards, Rightwards]
+    allFacesAndDirections = S.fromList [(face, d) | face <- faceList, d <- dirList]
+
+-- constructing this by hand also sucks wow
+-- adjacencyMapExample :: AdjacencyMap
+-- adjacencyMapExample =
+--   M.fromList
+--     [ (((0, 1), Rightwards), ((0, 2), Rightwards)),
+--       -- (((0, 1), Upwards), (2, 0)),
+--       (((0, 1), Downwards), ((2, 2), Upwards)),
+--       (((0, 1), Leftwards), ((3, 3))
+--     ]
+
+-- bimap
 
 part2 :: T.Text -> Int
 part2 _ = 1

@@ -18,9 +18,6 @@ type Point3d = (Int, Int, Int)
 vertices :: Point3d -> [Point3d]
 vertices (x, y, z) = [(x + dx, y + dy, z + dz) | dx <- [0 .. 1], dy <- [0 .. 1], dz <- [0 .. 1]]
 
--- distinct :: (Equal a) => [a] -> Bool
--- distinct
-
 inSamePlane :: [Point3d] -> Bool
 inSamePlane pl = allUnique pl && (allSame (map fst3 pl) || allSame (map snd3 pl) || allSame (map thd3 pl))
 
