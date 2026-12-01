@@ -109,12 +109,17 @@ emptyGround coords =
   where
     ((xmin, ymin), (xmax, ymax)) = boundingRect coords
 
+elfSequence :: T.Text -> [(Int, S.Set Coord2d)]
+elfSequence t = ((0, initialCoords) : unfoldr (\p -> fmap (\x -> (x, x)) (nextPositions p)) (0, initialCoords))
+  where
+    initialCoords = parseElfCoords t
+
 part1 :: T.Text -> Int
 part1 t =
-  emptyGround . snd $ unfoldr (\p -> fmap (\x -> (x, x)) (nextPositions p)) (0, parseElfCoords t) !! 9
+  emptyGround . snd $ elfSequence t !! 10
 
 part2 :: T.Text -> Int
-part2 t = (+ 1) $ length $ unfoldr (\p -> fmap (\x -> (x, x)) (nextPositions p)) (0, parseElfCoords t)
+part2 t = length $ elfSequence t
 
 -- | part1 and part2
 -- >>> let example = "....#..\n..###.#\n#...#.#\n.#...##\n#.###..\n##.#.##\n.#..#.."
