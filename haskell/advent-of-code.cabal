@@ -95,8 +95,7 @@ executable advent-of-code2026
 
     build-depends: advent-of-code:aoc-common
 
-    -- LANGUAGE extensions used by modules in this package.
-    other-extensions: OverloadedStrings
+    other-modules:    Day1
 
     -- Directories containing source files.
     hs-source-dirs:   src/2026
