@@ -120,13 +120,13 @@ gridFind v m = fst $ M.findMin $ M.filter (== v) m
 gridFindAll :: (Ord k, Eq a) => a -> Grid k a -> [k]
 gridFindAll v m = fst <$> M.toList (M.filter (== v) m)
 
-data Direction = West | East | North | South deriving (Show, Eq)
+data Direction = West | East | North | South deriving (Show, Eq, Ord)
 
 delta2d :: Direction -> (Int, Int)
 delta2d West = (-1, 0)
 delta2d East = (1, 0)
-delta2d North = (0, 1)
-delta2d South = (0, -1)
+delta2d North = (0, -1)
+delta2d South = (0, 1)
 
 add2 :: (Num a, Num b) => (a, b) -> (a, b) -> (a, b)
 add2 (x, y) (dx, dy) = (x + dx, y + dy)
