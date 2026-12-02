@@ -4,7 +4,6 @@ import Data.Map qualified as M
 import Data.Maybe (fromJust, mapMaybe)
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Debug.Trace (trace)
 import Search (dijkstraSearch)
 import Util (Coord2d, Direction (East, North, South, West), Grid, add2, bounds, delta2d, gridAt, gridAt_, parseGrid)
 
@@ -38,7 +37,7 @@ nextBlizzardPosition config@(g, _, _) (bpos, dir) =
         else
           (npos, dir)
 
-type SearchState = (Coord2d, Int, Part2State)
+type SearchState = (Coord2d, Int)
 
 type BlizzardPositions = S.Set (Coord2d, Direction)
 
@@ -57,19 +56,12 @@ canMoveTo (grid, _, _) coord =
 -- >>> filterFirst (2::Int) s
 -- fromList [(2,3),(2,4),(2,5)]
 neighbors :: ProblemConfig -> [BlizzardPositions] -> SearchState -> [SearchState]
-neighbors config blizzardSeq (coord, t, p2state) =
+neighbors config blizzardSeq (coord, t) =
   mapMaybe
     ( \c ->
         if S.null (filterFirst c nextBlizzards) && canMoveTo config c
           then
-            Just
-              ( c,
-                t + 1,
-                if
-                  | snd c == ymax && p2state == FirstTrip -> SecondTrip
-                  | snd c == 0 && p2state == SecondTrip -> ThirdTrip
-                  | otherwise -> p2state
-              )
+            Just (c, t + 1)
           else Nothing
     )
     [ coord,
@@ -79,7 +71,7 @@ neighbors config blizzardSeq (coord, t, p2state) =
       add2 coord (delta2d South)
     ]
   where
-    (_, cycleTime, (_, ymax)) = config
+    (_, cycleTime, _) = config
     nextBlizzards = blizzardSeq !! (t + 1 `mod` cycleTime)
 
 -- OK, the blizzards just repeat, so we can index into an existing cycle
@@ -109,7 +101,7 @@ blizzardSequence config@(grid, _, _) =
 -- >>> (s !! 0) == (s !! t)
 -- True
 showState :: ProblemConfig -> [BlizzardPositions] -> SearchState -> String
-showState (grid, cycleTime, (xmax, ymax)) blizzards (coord, t, _) =
+showState (grid, cycleTime, (xmax, ymax)) blizzards (coord, t) =
   concat
     [ [ if
           | gridAt_ (x, y) grid == '#' -> '#'
@@ -128,30 +120,31 @@ showState (grid, cycleTime, (xmax, ymax)) blizzards (coord, t, _) =
     | y <- [0 .. ymax]
     ]
 
-data Part2State = FirstTrip | SecondTrip | ThirdTrip deriving (Eq, Ord)
-
 startState :: ProblemConfig -> SearchState
 startState (grid, _, (xmax, _)) =
-  ([(x, 0) | x <- [0 .. xmax], gridAt_ (x, 0) grid == '.'] !! 0, 0, FirstTrip)
+  ([(x, 0) | x <- [0 .. xmax], gridAt_ (x, 0) grid == '.'] !! 0, 0)
 
-isGoalPart1 :: ProblemConfig -> SearchState -> Bool
-isGoalPart1 (grid, _, (_, ymax)) ((x, y), _, _) =
+isBottomCorner :: ProblemConfig -> SearchState -> Bool
+isBottomCorner (grid, _, (_, ymax)) ((x, y), _) =
   y == ymax && gridAt_ (x, y) grid == '.'
 
-isGoalPart2 :: ProblemConfig -> SearchState -> Bool
-isGoalPart2 (grid, _, (_, ymax)) ((x, y), _, p2state) =
-  y == ymax && gridAt_ (x, y) grid == '.' && (p2state == ThirdTrip)
+isTopCorner :: ProblemConfig -> SearchState -> Bool
+isTopCorner (grid, _, _) ((x, y), _) =
+  y == 0 && gridAt_ (x, y) grid == '.'
 
 part1 :: T.Text -> Int
 part1 t =
-  snd $ fromJust $ snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isGoalPart1 config) (const False)
+  snd $ fromJust $ snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isBottomCorner config) (const False)
   where
     config = parseProblemConfig t
     blizzards = blizzardSequence config
 
 part2 :: T.Text -> Int
-part2 t =
-  snd $ fromJust $ snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isGoalPart2 config) (const False)
+part2 t = fromJust $ do
+  (state1, d1) <- snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isBottomCorner config) (const False)
+  (state2, d2) <- snd $ dijkstraSearch state1 (neighbors config blizzards) (isTopCorner config) (const False)
+  (_, d3) <- snd $ dijkstraSearch state2 (neighbors config blizzards) (isBottomCorner config) (const False)
+  pure $ d1 + d2 + d3
   where
     config = parseProblemConfig t
     blizzards = blizzardSequence config
