@@ -5,17 +5,17 @@
 ;; leading zero logic
 (defn num-to-snafu [num]
   (let [digits (loop [num num
-         result '()]
-    ;; (println "num is" num "result is" result)
-    (if (zero? num) (conj result "0")
-        (let [[str carryover] (case (mod num 5)
-                                0 ["0" 0]
-                                1 ["1" 0]
-                                2 ["2" 0]
-                                3 ["=" 1];; carryover
-                                4 ["-" 1])]
-          (recur (+ (quot num 5) carryover)
-                 (conj result str)))))
+                      result '()]
+                 ;; (println "num is" num "result is" result)
+                 (if (zero? num) (conj result "0")
+                     (let [[str carryover] (case (mod num 5)
+                                             0 ["0" 0]
+                                             1 ["1" 0]
+                                             2 ["2" 0]
+                                             3 ["=" 1];; carryover
+                                             4 ["-" 1])]
+                       (recur (+ (quot num 5) carryover)
+                              (conj result str)))))
         digits (if (= (first digits) "0") (rest digits) digits)]
     (cond
       (empty? digits) "0"
