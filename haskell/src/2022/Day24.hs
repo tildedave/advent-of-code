@@ -38,7 +38,7 @@ nextBlizzardPosition config@(g, _, _) (bpos, dir) =
         else
           (npos, dir)
 
-type SearchState = (Coord2d, Int)
+type SearchState = (Coord2d, Int, Part2State)
 
 type BlizzardPositions = S.Set (Coord2d, Direction)
 
@@ -57,12 +57,19 @@ canMoveTo (grid, _, _) coord =
 -- >>> filterFirst (2::Int) s
 -- fromList [(2,3),(2,4),(2,5)]
 neighbors :: ProblemConfig -> [BlizzardPositions] -> SearchState -> [SearchState]
-neighbors config blizzardSeq (coord, t) =
+neighbors config blizzardSeq (coord, t, p2state) =
   mapMaybe
     ( \c ->
         if S.null (filterFirst c nextBlizzards) && canMoveTo config c
           then
-            Just (c, t + 1)
+            Just
+              ( c,
+                t + 1,
+                if
+                  | snd c == ymax && p2state == FirstTrip -> SecondTrip
+                  | snd c == 0 && p2state == SecondTrip -> ThirdTrip
+                  | otherwise -> p2state
+              )
           else Nothing
     )
     [ coord,
@@ -72,7 +79,7 @@ neighbors config blizzardSeq (coord, t) =
       add2 coord (delta2d South)
     ]
   where
-    (_, cycleTime, _) = config
+    (_, cycleTime, (_, ymax)) = config
     nextBlizzards = blizzardSeq !! (t + 1 `mod` cycleTime)
 
 -- OK, the blizzards just repeat, so we can index into an existing cycle
@@ -102,7 +109,7 @@ blizzardSequence config@(grid, _, _) =
 -- >>> (s !! 0) == (s !! t)
 -- True
 showState :: ProblemConfig -> [BlizzardPositions] -> SearchState -> String
-showState (grid, cycleTime, (xmax, ymax)) blizzards (coord, t) =
+showState (grid, cycleTime, (xmax, ymax)) blizzards (coord, t, _) =
   concat
     [ [ if
           | gridAt_ (x, y) grid == '#' -> '#'
@@ -121,17 +128,30 @@ showState (grid, cycleTime, (xmax, ymax)) blizzards (coord, t) =
     | y <- [0 .. ymax]
     ]
 
+data Part2State = FirstTrip | SecondTrip | ThirdTrip deriving (Eq, Ord)
+
 startState :: ProblemConfig -> SearchState
 startState (grid, _, (xmax, _)) =
-  ([(x, 0) | x <- [0 .. xmax], gridAt_ (x, 0) grid == '.'] !! 0, 0)
+  ([(x, 0) | x <- [0 .. xmax], gridAt_ (x, 0) grid == '.'] !! 0, 0, FirstTrip)
 
-isGoal :: ProblemConfig -> SearchState -> Bool
-isGoal (grid, _, (_, ymax)) ((x, y), _) =
+isGoalPart1 :: ProblemConfig -> SearchState -> Bool
+isGoalPart1 (grid, _, (_, ymax)) ((x, y), _, _) =
   y == ymax && gridAt_ (x, y) grid == '.'
+
+isGoalPart2 :: ProblemConfig -> SearchState -> Bool
+isGoalPart2 (grid, _, (_, ymax)) ((x, y), _, p2state) =
+  y == ymax && gridAt_ (x, y) grid == '.' && (p2state == ThirdTrip)
 
 part1 :: T.Text -> Int
 part1 t =
-  snd $ fromJust $ snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isGoal config) (const False)
+  snd $ fromJust $ snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isGoalPart1 config) (const False)
+  where
+    config = parseProblemConfig t
+    blizzards = blizzardSequence config
+
+part2 :: T.Text -> Int
+part2 t =
+  snd $ fromJust $ snd $ dijkstraSearch (startState config) (neighbors config blizzards) (isGoalPart2 config) (const False)
   where
     config = parseProblemConfig t
     blizzards = blizzardSequence config
@@ -139,5 +159,5 @@ part1 t =
 -- | Given examples
 -- >>> part1 example
 -- 18
-part2 :: T.Text -> Int
-part2 _ = 1
+-- >>> part2 example
+-- 54
