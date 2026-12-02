@@ -66,6 +66,9 @@ neighbors config state =
     (coord, blizzards) = state
     nextBlizzards = S.map (nextBlizzardPosition config) blizzards
 
+-- OK, the blizzards just repeat, so we can index into an existing cycle
+-- rather than re-computing them over and over again.  that will be fast.
+
 showState :: ProblemConfig -> SearchState -> String
 showState (grid, (xmax, ymax)) (coord, blizzards) =
   concat
