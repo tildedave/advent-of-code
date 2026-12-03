@@ -46,6 +46,9 @@ class Neighbors a where
 
 type Coord2d = (Int, Int)
 
+manhattanDistance :: Coord2d -> Coord2d -> Int
+manhattanDistance (x, y) (a, b) = abs (x - a) + abs (y - b)
+
 -- | parseCoord
 -- >>> parseCoord "1,2"
 -- (1,2)
