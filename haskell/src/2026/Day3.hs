@@ -4,22 +4,23 @@ import Data.List (sort)
 import Data.Map qualified as M
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Util (Coord2d, bounds, gridAt, parseGrid)
+import Util (Coord2d, Grid, bounds, gridAt, parseGrid)
 
 numSquares :: M.Map Coord2d Char -> Int
 numSquares grid =
   length $
-    [ ((x, y), (x + l, y), (x, y + l), (x + l, y + l))
+    [ [coord1, coord2, coord3, coord4]
     | x <- [0 .. xmax],
       y <- [0 .. ymax],
       l <- [1 .. xmax],
       not (l == 0),
       x + l <= xmax,
       y + l <= ymax,
-      gridAt (x, y) grid == Just '#',
-      gridAt (x, y + l) grid == Just '#',
-      gridAt (x + l, y) grid == Just '#',
-      gridAt (x + l, y + l) grid == Just '#'
+      let coord1 = (x, y),
+      let coord2 = (x + l, y),
+      let coord3 = (x + l, y + l),
+      let coord4 = (x, y + l),
+      all (== (Just '#')) (map (flip gridAt grid) [coord1, coord2, coord3, coord4])
     ]
   where
     (xmax, ymax) = bounds grid
@@ -34,30 +35,16 @@ numRotatedSquares grid =
         l <- [1 .. xmax + ymax],
         l1 <- [0 .. l],
         let l2 = l - l1,
-        gridAt (x, y) grid == Just '#',
-        gridAt (x + l1, y + l2) grid == Just '#',
-        gridAt (x + l1 + l2, y + l2 - l1) grid == Just '#',
-        gridAt (x + l2, y - l1) grid == Just '#'
+        let coord1 = (x, y),
+        let coord2 = (x + l1, y + l2),
+        let coord3 = (x + l1 + l2, y + l2 - l1),
+        let coord4 = (x + l2, y - l1),
+        all (== (Just '#')) (map (flip gridAt grid) [coord1, coord2, coord3, coord4])
       ]
   where
     (xmax, ymax) = bounds grid
 
-rotatedSquares grid =
-  S.fromList $
-    [ sort [(x, y), (x + l1, y + l2), (x + l1 + l2, y + l2 - l1), (x + l2, y - l1)]
-    | x <- [0 .. xmax],
-      y <- [0 .. ymax],
-      l <- [1 .. xmax + ymax],
-      l1 <- [0 .. l],
-      let l2 = l - l1,
-      gridAt (x, y) grid == Just '#',
-      gridAt (x + l1, y + l2) grid == Just '#',
-      gridAt (x + l1 + l2, y + l2 - l1) grid == Just '#',
-      gridAt (x + l2, y - l1) grid == Just '#'
-    ]
-  where
-    (xmax, ymax) = bounds grid
-
+showSquare :: [Coord2d] -> Grid Coord2d Char -> String
 showSquare l grid =
   concat [[if (x, y) `elem` l then '#' else '.' | x <- [0 .. xmax]] ++ ['\n'] | y <- [0 .. ymax]]
   where
