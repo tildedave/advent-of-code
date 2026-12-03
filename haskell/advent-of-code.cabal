@@ -103,6 +103,25 @@ executable advent-of-code2026
     -- Base language which the package is written in.
     default-language: GHC2024
 
+executable advent-of-code2021
+    import:           warnings, extensions, libraries
+
+    build-depends: megaparsec>=9.8.3
+
+    -- .hs or .lhs file containing the Main module.
+    main-is:          Main.hs
+
+    -- Modules included in this executable, other than Main.
+    other-modules:    Day1
+
+    build-depends: advent-of-code:aoc-common
+
+    -- Directories containing source files.
+    hs-source-dirs:   src/2021
+
+    -- Base language which the package is written in.
+    default-language: GHC2024
+
 
 executable advent-of-code2022
     import:           warnings, extensions, libraries

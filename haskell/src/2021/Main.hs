@@ -1,0 +1,15 @@
+module Main where
+
+import Data.Text (pack, stripEnd)
+import Day1 (part1, part2)
+import System.Environment (getArgs)
+import Text.Printf (printf)
+
+main :: IO ()
+main = do
+  args <- getArgs
+  contents <- stripEnd . pack <$> readFile (args !! 2)
+  case take 2 args of
+    ["day1", "1"] -> printf "%d\n" (Day1.part1 contents)
+    ["day1", "2"] -> printf "%d\n" (Day1.part2 contents)
+    _ -> error "invalid argument"

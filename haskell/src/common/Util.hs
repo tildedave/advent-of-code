@@ -12,6 +12,9 @@ import Data.Void (Void)
 import Text.Megaparsec (Parsec, errorBundlePretty)
 import Text.Megaparsec qualified as Parsec
 
+int :: String -> Int
+int = read
+
 trim :: String -> String
 trim = f . f
   where
