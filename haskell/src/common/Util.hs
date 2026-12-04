@@ -5,6 +5,8 @@ module Util where
 
 import Data.Bifunctor (bimap)
 import Data.Char (isSpace)
+import Data.Foldable (maximumBy)
+import Data.Function (on)
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
@@ -209,3 +211,6 @@ parseOrDie p t =
   case Parsec.parse p "source" t of
     Right x -> x
     Left e -> error $ errorBundlePretty e
+
+mostFrequent :: (Ord a) => [a] -> a
+mostFrequent l = fst $ maximumBy (compare `on` snd) $ M.toList $ M.fromListWith (+) $ (\x -> (x, 1 :: Integer)) <$> l
