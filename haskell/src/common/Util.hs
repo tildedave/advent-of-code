@@ -5,7 +5,7 @@ module Util where
 
 import Data.Bifunctor (bimap)
 import Data.Char (isSpace)
-import Data.Foldable (maximumBy)
+import Data.Foldable (maximumBy, minimumBy)
 import Data.Function (on)
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
@@ -214,3 +214,6 @@ parseOrDie p t =
 
 mostFrequent :: (Ord a) => [a] -> a
 mostFrequent l = fst $ maximumBy (compare `on` snd) $ M.toList $ M.fromListWith (+) $ (\x -> (x, 1 :: Integer)) <$> l
+
+leastFrequent :: (Ord a) => [a] -> a
+leastFrequent l = fst $ minimumBy (compare `on` snd) $ M.toList $ M.fromListWith (+) $ (\x -> (x, 1 :: Integer)) <$> l
