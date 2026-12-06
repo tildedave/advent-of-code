@@ -42,6 +42,14 @@ pushButton (BackspaceButton) n =
   let remainder = fst $ fromJust $ unsnoc (show n)
    in if length remainder == 0 then 0 else read remainder
 
+pushButtonPart2 :: Button -> Int -> Int
+pushButtonPart2 b n =
+  let result = pushButton b n
+   in if length (show result) > 4
+        then
+          n
+        else result
+
 -- | button pushing
 -- >>> pushButton (AppendButton 3) 0
 -- 3
@@ -94,5 +102,30 @@ part1 t =
 -- | part1
 -- >>> part1 "[9] [*9] [/2] [1->9] [oct] [bksp]"
 -- 4268
+neighborsPart2 :: [Button] -> [Int] -> [Int]
+neighborsPart2 buttons nums =
+  [pushButtonPart2 b n | b <- buttons, n <- nums]
+
+-- actually we can go backwards.  that will be smarter.
+-- let's try going forward with a DFS type approach first.
+
+depthFirstSearch :: [Button] -> S.Set Int -> Int -> S.Set Int
+depthFirstSearch buttons visited n =
+  foldl'
+    ( \v m ->
+        if S.member m v
+          then
+            v
+          else depthFirstSearch buttons v m
+    )
+    (S.insert n visited)
+    [pushButtonPart2 b n | b <- buttons]
+
 part2 :: T.Text -> Int
-part2 _ = 1
+part2 t =
+  let buttons = (parseOrDie button) <$> T.splitOn " " t
+   in sum $ S.toList $ depthFirstSearch buttons (S.empty) 0
+
+-- | part2
+-- >>> part2 "[9] [*9] [/2] [1->9] [oct] [bksp]"
+-- 35332647
