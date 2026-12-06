@@ -22,6 +22,12 @@ trim = f . f
   where
     f = reverse . dropWhile isSpace
 
+isqrt :: Int -> Int
+isqrt n = [x | x <- [0 ..], x * x >= n] !! 0
+
+-- | isqrt
+-- >>> isqrt 9
+-- 3
 compareInt :: (Ord a) => a -> a -> Int
 compareInt x y = case compare x y of
   LT -> -1
