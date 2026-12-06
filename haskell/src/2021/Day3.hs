@@ -2,9 +2,14 @@ module Day3 where
 
 import Data.Char (digitToInt)
 import Data.List (uncons)
+import Data.Map qualified as M
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Util (leastFrequent, mostFrequent)
+
+-- frequencies :: [[Int]] -> [(Int, Int)]
+frequencies :: (Ord k, Num a) => [k] -> [(k, a)]
+frequencies l = M.toList $ M.fromListWith (+) $ (\x -> (x, 1)) <$> l
 
 binaryToDecimal :: (Num b) => [b] -> b
 binaryToDecimal binary =
@@ -12,13 +17,16 @@ binaryToDecimal binary =
   where
     l = length binary
 
+parseDigitList :: T.Text -> [[Int]]
+parseDigitList t = ((map digitToInt) . T.unpack) <$> T.splitOn "\n" t
+
 part1 :: T.Text -> Int
 part1 t =
-  let l = ((map digitToInt) . T.unpack) <$> T.splitOn "\n" t
+  let l = parseDigitList t
       width = length $ fst $ fromJust $ uncons l
-      frequencies = [[line !! x | line <- l] | x <- [0 .. width - 1]]
-      gamma = mostFrequent <$> frequencies
-      epsilon = leastFrequent <$> frequencies
+      f = [[line !! x | line <- l] | x <- [0 .. width - 1]]
+      gamma = mostFrequent <$> f
+      epsilon = leastFrequent <$> f
    in (binaryToDecimal gamma) * (binaryToDecimal epsilon)
 
 -- | part1
