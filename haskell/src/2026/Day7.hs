@@ -1,14 +1,24 @@
 module Day7 where
 
+import Control.Monad (liftM2)
+import Data.List (intersect)
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
 import Data.Text qualified as T
+import Debug.Trace (traceShow)
 import Text.Megaparsec (choice, many, optional)
 import Text.Megaparsec.Char (char, string, upperChar)
 import Text.Megaparsec.Char.Lexer as L
 import Util (Parser, add2, parseOrDie)
 
-data GpsInstruction = DistanceFrom (Int, Int) T.Text | LocatedAt (Int, Int) | Between T.Text T.Text deriving (Show)
+data GpsInstruction = DistanceFrom (Int, Int) T.Text | LocatedAt (Int, Int) | Between T.Text T.Text deriving (Show, Eq)
+
+renameInInstruction :: T.Text -> T.Text -> GpsInstruction -> GpsInstruction
+renameInInstruction l1 l2 instr =
+  case instr of
+    DistanceFrom (x, y) l -> if l == l1 then DistanceFrom (x, y) l2 else instr
+    LocatedAt _ -> instr
+    Between l l' -> Between (if l == l1 then l2 else l) (if l' == l1 then l2 else l')
 
 locationName :: Parser T.Text
 locationName = T.pack <$> many upperChar
@@ -70,29 +80,69 @@ gpsInstruction =
 
 -- I suppose our approach will be dfs / toposort
 
-type GpsMap = M.Map T.Text GpsInstruction
+type GpsMap = M.Map T.Text [GpsInstruction]
 
 parseInput :: T.Text -> GpsMap
 parseInput t =
-  foldl'
-    (\m (l, a) -> M.insert l a m)
-    M.empty
-    $ map
-      (parseOrDie gpsInstruction)
-      (T.splitOn "\n" t)
+  M.fromListWith (++) $
+    (\(l, i) -> (l, [i]))
+      <$> map
+        (parseOrDie gpsInstruction)
+        (T.splitOn "\n" t)
 
-locate :: GpsMap -> T.Text -> (Int, Int)
+locate :: GpsMap -> T.Text -> Maybe (Int, Int)
 locate m l =
-  case (fromJust $ M.lookup l m) of
-    LocatedAt (x, y) -> (x, y)
-    Between l1 l2 -> let (x, y) = add2 (locate m l1) (locate m l2) in (x `div` 2, y `div` 2)
-    DistanceFrom (dx, dy) l' -> let (x, y) = locate m l' in add2 (x, y) (dx, dy)
+  case M.lookup l m of
+    Nothing -> Nothing
+    Just (LocatedAt (x, y) : []) -> Just (x, y)
+    Just (Between l1 l2 : []) -> do
+      (x, y) <- (liftM2 add2) (locate m l1) (locate m l2)
+      pure $ (x `div` 2, y `div` 2)
+    Just (DistanceFrom (dx, dy) l' : []) -> do
+      (x, y) <- locate m l'
+      pure $ add2 (x, y) (dx, dy)
+    l' -> error ("I didn't code this yet: " ++ show l')
 
 part1 :: T.Text -> String
-part1 t = let (x, y) = (locate (parseInput t) "SHOVEL") in show x ++ "," ++ show y
+part1 t = let (x, y) = fromJust $ (locate (parseInput t) "SHOVEL") in show x ++ "," ++ show y
 
 -- | part1
 -- >>> part1 "A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nG is +0,-0 from H\nSHOVEL is between F and C\nF is at 9960,13817\nD is between E and B"
 -- "10185,13797"
-part2 :: T.Text -> Int
-part2 _ = 1
+
+-- of course X isn't as easy.  well, we can definitely place a subset of these items.  how many?
+-- I suppose this is similar to yesterday.  start with a subset of truth, expand it.
+
+instructionsMentioning :: GpsMap -> T.Text -> [(T.Text, [GpsInstruction])]
+instructionsMentioning m l =
+  [ (k, a)
+  | (k, l') <- (M.assocs m),
+    let a =
+          filter
+            ( \case
+                Between l1 l2 -> l == l1 || l == l2
+                DistanceFrom _ l1 -> l == l1
+                _ -> False
+            )
+            l',
+    length a > 0
+  ]
+
+identicalLabels :: GpsMap -> [(T.Text, T.Text)]
+identicalLabels m =
+  [ (k1, k2)
+  | k1 <- M.keys m,
+    k2 <- M.keys m,
+    k1 < k2,
+    length (intersect (fromJust $ M.lookup k1 m) (fromJust $ M.lookup k2 m)) > 0
+  ]
+
+mergeIdenticalLabels :: GpsMap -> GpsMap
+mergeIdenticalLabels m =
+  M.fromListWith (++) $
+    [(l', (renameInInstruction l l') <$> instr) | (l, instr) <- M.toList m, let l' = M.findWithDefault l l labels]
+  where
+    labels = M.fromList $ identicalLabels m
+
+part2 :: T.Text -> String
+part2 t = let (x, y) = fromJust $ (locate (parseInput t) "X") in show x ++ "," ++ show y
