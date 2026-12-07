@@ -1,12 +1,10 @@
 module Day6 where
 
-import Data.List (uncons)
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Debug.Trace (traceShow)
-import Graph (AdjacencyMatrix, adjacencyToInitialWeights, allPairsShortestPaths)
+import Graph (AdjacencyMatrix)
 import Search (dijkstraSearch)
 import Text.Megaparsec (optional, some)
 import Text.Megaparsec.Char (char)
