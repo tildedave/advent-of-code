@@ -10,6 +10,7 @@ import Data.List (intercalate)
 import Data.Maybe (fromJust, mapMaybe)
 import Data.Text qualified as T
 import Data.Word (Word32)
+import Debug.Trace (trace, traceShow)
 import Search (dijkstraSearch)
 import System.Process (readProcess)
 import Util (unsnoc)
@@ -128,7 +129,7 @@ machineToLpSolveFormat (Machine _ buttonList joltages) =
 
 lpSolve :: Machine -> IO Integer
 lpSolve machine = do
-  t <- T.pack <$> readProcess "/opt/homebrew/bin/lp_solve" ["-S1"] (T.unpack (machineToLpSolveFormat machine))
+  t <- T.pack <$> readProcess "/opt/homebrew/bin/lp_solve" ["-S1"] (trace (T.unpack (machineToLpSolveFormat machine)) (T.unpack (machineToLpSolveFormat machine)))
   let number = head $ mapMaybe (T.stripPrefix "Value of objective function: ") (T.splitOn "\n" t)
    in return (read $ takeWhile (/= '.') $ T.unpack number)
 

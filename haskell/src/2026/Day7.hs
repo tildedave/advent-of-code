@@ -1,7 +1,7 @@
 module Day7 where
 
 import Control.Monad (liftM2)
-import Data.List (intersect, uncons)
+import Data.List (intercalate, intersect, uncons)
 import Data.Map qualified as M
 import Data.Maybe (catMaybes, fromJust, isJust, mapMaybe)
 import Data.Set qualified as S
@@ -14,10 +14,10 @@ import Util (Parser, add2, parseOrDie)
 
 data GpsInstruction = DistanceFrom (Int, Int) T.Text | LocatedAt (Int, Int) | Between T.Text T.Text deriving (Show, Eq, Ord)
 
-labels :: GpsInstruction -> S.Set T.Text
-labels (DistanceFrom _ l) = S.singleton l
-labels (LocatedAt _) = S.empty
-labels (Between l1 l2) = S.fromList [l1, l2]
+labels :: GpsInstruction -> [T.Text]
+labels (DistanceFrom _ l) = [l]
+labels (LocatedAt _) = []
+labels (Between l1 l2) = [l1, l2]
 
 betweenToPair :: GpsInstruction -> (T.Text, T.Text)
 betweenToPair (Between b1 b2) = (b1, b2)
@@ -449,6 +449,73 @@ labelsBeneath l m visited =
 -- ghci > S.difference (labelsBeneath "X" m (S.empty)) (S.fromList $ M.keys finalPlacements)
 -- fromList ["B", "BBK", "BCCNF", "BCH", "BF", "BFCQ", "BFP", "BGBVGF", "BHCHWT", "BHMCJ", "BHS", "BJ", "BJDG", "BKDD", "BKHP", "BKWGHB", "BMP", "BMTSVV", "BNDGW", "BNNCFS", "BP", "BQF", "BQJQJQ", "BQQN", "BSRMWW", "BTFRPV", "BVBNN", "BVMR", "BVNJCT", "BWJK", "BWJSCN", "BWVDJN", "C", "CBKM", "CBKVMD", "CCP", "CGJPMR", "CHBWTC", "CJVMHF", "CJW", "CKBQ", "CMJ", "CNBP", "CP", "CSFVVF", "CSW", "CTFF", "CTNSRS", "CVRD", "CVTNMH", "CVWVG", "CWFBW", "CWSMJ", "DBHJ", "DBSJ", "DCF", "DFN", "DGBH", "DHHVFG", "DHT", "DJBHC", "DKSKJ", "DKWG", "DKWWS", "DN", "DNFJRN", "DNTNJ", "DPJPPV", "DPP", "DPPJJ", "DRCBN", "DSQ", "DSQMQ", "DTC", "DTG", "DV", "DVDS", "DWFCWH", "DWWM", "FBFBBF", "FBMKNP", "FC", "FCFQD", "FFB", "FFNN", "FGKR", "FGS", "FGTJW", "FHVDR", "FJD", "FJM", "FJNDJM", "FK", "FKBR", "FKKJ", "FKNB", "FN", "FNK", "FQVS", "FQW", "FRKDJ", "FS", "FSGWDR", "FSSGVV", "FTKPRM", "FVF", "FWCH", "FWFJ", "FWP", "G", "GB", "GBPB", "GC", "GCQGTT", "GCRHQW", "GCSPJC", "GGDHS", "GHB", "GHHWC", "GHM", "GJBHTW", "GKGJQG", "GKKDG", "GKVD", "GM", "GMGBK", "GN", "GNRW", "GPBWF", "GPPQ", "GPTBSK", "GPV", "GQPRKQ", "GR", "GRPKCF", "GS", "GSBP", "GSTW", "GSVWF", "GTKS", "GTTF", "GWKWP", "GWMWFT", "HCHJG", "HCSG", "HD", "HDVFMD", "HDWW", "HFDR", "HFM", "HFN", "HH", "HJSF", "HNNBK", "HNVWGS", "HPDNT", "HQWGMM", "HRMR", "HTF", "HTWGW", "HVC", "JCT", "JD", "JDD", "JDN", "JDVM", "JFCKT", "JFVSS", "JG", "JGFSH", "JH", "JHFWMK", "JKB", "JKFV", "JMWV", "JP", "JPTG", "JQD", "JQS", "JQSJ", "JQVF", "JSK", "JSVRS", "JTV", "JVH", "JVQSP", "JVR", "KB", "KBGPMS", "KBWGC", "KCFB", "KCFP", "KCH", "KCRN", "KDGCRW", "KGW", "KGWHD", "KJBPJ", "KJM", "KJN", "KK", "KQ", "KQPDJG", "KR", "KRQ", "KTHPRW", "KTQGVJ", "KVT", "KWBDH", "KWD", "KWK", "KWKR", "KWVG", "MBK", "MCG", "MDPB", "MDSTK", "MFJ", "MFMK", "MGBN", "MGS", "MH", "MJHR", "MK", "MKBNW", "MKJP", "MKVHQ", "MM", "MMMDGR", "MMPN", "MMPQTF", "MN", "MNBC", "MP", "MPSTJ", "MRTJQ", "MSFGH", "MT", "MTJC", "MW", "NB", "NCPM", "NDN", "NFKJ", "NFMG", "NGCNJ", "NGDHR", "NGQTHT", "NGT", "NHH", "NJ", "NKRW", "NKVMWF", "NM", "NMVCFK", "NNCVCD", "NQ", "NQWCJ", "NRPCB", "NSFH", "NSHJJH", "NSMVC", "NSVJST", "NTGR", "P", "PBCGS", "PBS", "PBTJMC", "PBWNQB", "PC", "PCCBN", "PCWB", "PDMHC", "PFPS", "PG", "PGHVHJ", "PHCVVJ", "PHKBH", "PJGBK", "PKNKVS", "PPFCC", "PPKB", "PQRHMQ", "PRVHVC", "PRVQR", "PV", "PVDC", "PVJWPG", "PWD", "QBF", "QBJDFR", "QBNBKJ", "QBQS", "QC", "QCB", "QCSCJ", "QFDJV", "QFHQT", "QGS", "QH", "QHRT", "QHWV", "QJBGT", "QKVGTK", "QMCK", "QMM", "QN", "QNJM", "QPBJCJ", "QPF", "QRB", "QRDWS", "QRGRP", "QT", "QTBFH", "QTFM", "QTMQ", "QTQSGR", "QVF", "QVKC", "QVWW", "QWG", "QWSFB", "RBH", "RCH", "RCN", "RDRNRF", "RH", "RHCSBF", "RHPD", "RJ", "RJBPCB", "RJTFM", "RK", "RKVH", "RMBGC", "RMD", "RMJFDW", "RN", "RNH", "RNTWF", "RP", "RPRVCR", "RPRVHD", "RPW", "RQHJ", "RQNPNV", "RRH", "RRNVH", "RRTG", "RSFSN", "RTNKBS", "RVC", "S", "SGQCS", "SGQHV", "SHS", "SJDQ", "SJTPQ", "SKRFR", "SMGJJ", "SMWKB", "SN", "SNJ", "SPNSR", "SPPGNT", "SQCKSK", "SQJVQ", "SQMN", "SQPGS", "SRM", "STQ", "SVMHHC", "SVW", "TBGVM", "TBM", "TBSB", "TF", "TFFCPP", "TFRG", "TG", "TGF", "THDD", "TJQJF", "TJVDBV", "TNH", "TNJR", "TNQ", "TPN", "TQ", "TQM", "TRM", "TSFHJ", "TSHP", "TT", "TTTFBP", "TVPKB", "TWFBT", "TWG", "TWV", "V", "VB", "VBDFG", "VBJDPQ", "VBPK", "VD", "VDBW", "VDTBV", "VFDTHK", "VFTK", "VGGV", "VGH", "VGJRCK", "VHRKHD", "VJFFS", "VJNQD", "VJSCM", "VMFH", "VMKVP", "VMVM", "VMWV", "VNQWNW", "VNTM", "VPB", "VPRC", "VRDRN", "VRR", "VS", "VSGF", "VSKGQ", "VTNDC", "VTPCNG", "VTVTH", "VWD", "VWFMQ", "WBC", "WCJGNS", "WCSR", "WD", "WDCDN", "WDQPC", "WFFC", "WFGP", "WGD", "WGRM", "WGRTF", "WHC", "WHWR", "WJBPD", "WJND", "WJPN", "WMB", "WNHKH", "WPBG", "WPQBW", "WQ", "WSCHPV", "WTGBV", "WTSHQR", "WV", "WVF", "WVHBV", "WVJGCH", "WWCQ", "WWK", "X"]
 -- some of these can never be placed but I'm not certain how fruitful pruning will be
+
+-- OK, we can try lp_solve
+
+xvar :: T.Text -> String
+xvar l = T.unpack l ++ "_x"
+
+yvar :: T.Text -> String
+yvar l = T.unpack l ++ "_y"
+
+instrToLpSolve :: T.Text -> GpsInstruction -> [Char]
+instrToLpSolve l1 (DistanceFrom (dx, dy) l2) =
+  xvar l1
+    ++ " = "
+    ++ xvar l2
+    ++ " "
+    ++ (if dx < 0 then ("- " ++ show (-dx)) else "+ " ++ (show dx))
+    ++ ";\n"
+    ++ yvar l1
+    ++ " = "
+    ++ yvar l2
+    ++ " "
+    ++ (if dy < 0 then ("- " ++ show (-dy)) else "+ " ++ (show dy))
+    ++ ";"
+instrToLpSolve l1 (LocatedAt (x, y)) =
+  xvar l1
+    ++ " = "
+    ++ (show x)
+    ++ ";\n"
+    ++ yvar l1
+    ++ " = "
+    ++ (show y)
+    ++ ";"
+instrToLpSolve l1 (Between l2 l3) =
+  "2 * "
+    ++ xvar l1
+    ++ " = "
+    ++ xvar l2
+    ++ " + "
+    ++ xvar l3
+    ++ ";"
+    ++ "\n"
+    ++ "2 * "
+    ++ yvar l1
+    ++ " = "
+    ++ yvar l2
+    ++ " + "
+    ++ yvar l3
+    ++ ";"
+
+toLpSolve :: GpsMap -> String
+toLpSolve m =
+  "min: X_x X_y;\n" ++ constraints ++ "\n" ++ moreConstraints ++ labelStatement
+  where
+    allLabels = distinct $ concatMap (\(l, instrlist) -> [l] ++ concatMap labels instrlist) (M.toList m)
+    labelStatement = "int " ++ (intercalate "," [T.unpack l ++ "_x," ++ T.unpack l ++ "_y" | l <- allLabels]) ++ ";"
+    constraints = intercalate "\n" [instrToLpSolve l instr | (l, instrl) <- M.toList m, instr <- instrl]
+    moreConstraints =
+      concat
+        ( [ "0 <= "
+              ++ xvar l
+              ++ " <= 100000;\n"
+              ++ "0 <= "
+              ++ yvar l
+              ++ " <= 100000;\n"
+          | l <- allLabels
+          ]
+        )
 
 part2 :: T.Text -> String
 -- part2 t = let (x, y) = fromJust $ (locate (parseInput t) "X") in show x ++ "," ++ show y
