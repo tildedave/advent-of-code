@@ -8,6 +8,7 @@ import Day4 (part1, part2)
 import Day5 (part1, part2)
 import Day6 (part1, part2)
 import Day7 (part1, part2)
+import Day8 (part1, part2)
 import System.Environment (getArgs)
 import Text.Printf (printf)
 
@@ -30,4 +31,6 @@ main = do
     ["day6", "2"] -> printf "%s\n" (Day6.part2 contents)
     ["day7", "1"] -> printf "%s\n" (Day7.part1 contents)
     ["day7", "2"] -> printf "%s\n" (Day7.part2 contents)
+    ["day8", "1"] -> printf "%s\n" (Day8.part1 contents)
+    ["day8", "2"] -> printf "%s\n" (Day8.part2 contents)
     _ -> error "invalid argument"

@@ -6,7 +6,6 @@ import Data.Map qualified as M
 import Data.Maybe (catMaybes, fromJust, isJust, mapMaybe)
 import Data.Set qualified as S
 import Data.Text qualified as T
-import Debug.Trace (trace, traceShow)
 import Text.Megaparsec (choice, many, optional)
 import Text.Megaparsec.Char (char, string, upperChar)
 import Text.Megaparsec.Char.Lexer as L
@@ -97,7 +96,7 @@ gpsInstruction =
 -- >>> parseOrDie locationName "SHOVEL"
 -- "SHOVEL"
 -- >>> map (parseOrDie gpsInstruction) (T.splitOn "\n" ("A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nG is +0,-0 from H\nSHOVEL is between F and C\nF is at 9960,13817\nD is between E and B"))
--- [("A",LocatedAt (10606,13707)),("B",DistanceFrom (17,-161) "A"),("C",DistanceFrom (-91,60) "D"),("E",LocatedAt (10379,13888)),("G",DistanceFrom (0,0) "H"),("SHOVEL",Between "F" "C"),("F",LocatedAt (9960,13817)),("D",Between "E" "B")]
+-- [("A",LocatedAt (10606,13707)),("B",DistanceFrom (17,-161) "A"),("C",DistanceFrom (-91,60) "D"),("E",LocatedAt (10379,13888)),("G",DistanceFrom (0,0) "H"),("SHOVEL",Between "C" "F"),("F",LocatedAt (9960,13817)),("D",Between "B" "E")]
 
 -- I suppose our approach will be dfs / toposort
 
@@ -323,9 +322,9 @@ identicalLabelsByDistanceFrom m =
     ]
 
 mergeLabels :: GpsMap -> M.Map T.Text T.Text -> GpsMap
-mergeLabels m labels =
+mergeLabels m labels' =
   M.fromListWith (++) $
-    [(l', distinct $ ((renameInstruction labels) <$> instr)) | (l, instr) <- M.toList m, let l' = M.findWithDefault l l labels]
+    [(l', distinct $ ((renameInstruction labels') <$> instr)) | (l, instr) <- M.toList m, let l' = M.findWithDefault l l labels']
 
 parseInputWithMerging :: T.Text -> GpsMap
 parseInputWithMerging t = do
@@ -500,22 +499,13 @@ instrToLpSolve l1 (Between l2 l3) =
 
 toLpSolve :: GpsMap -> String
 toLpSolve m =
-  "min: X_x X_y;\n" ++ constraints ++ "\n" ++ moreConstraints ++ labelStatement
+  "max: X_x X_y;\n" ++ constraints ++ "\n" ++ labelStatement
   where
     allLabels = distinct $ concatMap (\(l, instrlist) -> [l] ++ concatMap labels instrlist) (M.toList m)
     labelStatement = "int " ++ (intercalate "," [T.unpack l ++ "_x," ++ T.unpack l ++ "_y" | l <- allLabels]) ++ ";"
     constraints = intercalate "\n" [instrToLpSolve l instr | (l, instrl) <- M.toList m, instr <- instrl]
-    moreConstraints =
-      concat
-        ( [ "0 <= "
-              ++ xvar l
-              ++ " <= 100000;\n"
-              ++ "0 <= "
-              ++ yvar l
-              ++ " <= 100000;\n"
-          | l <- allLabels
-          ]
-        )
+
+-- lp solve carries me home
 
 part2 :: T.Text -> String
 -- part2 t = let (x, y) = fromJust $ (locate (parseInput t) "X") in show x ++ "," ++ show y
