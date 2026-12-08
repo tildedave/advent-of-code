@@ -14,6 +14,11 @@ import Util (Parser, add2, parseOrDie)
 
 data GpsInstruction = DistanceFrom (Int, Int) T.Text | LocatedAt (Int, Int) | Between T.Text T.Text deriving (Show, Eq, Ord)
 
+labels :: GpsInstruction -> S.Set T.Text
+labels (DistanceFrom _ l) = S.singleton l
+labels (LocatedAt _) = S.empty
+labels (Between l1 l2) = S.fromList [l1, l2]
+
 betweenToPair :: GpsInstruction -> (T.Text, T.Text)
 betweenToPair (Between b1 b2) = (b1, b2)
 betweenToPair _ = error "invalid"
@@ -108,22 +113,22 @@ parseInput t =
 
 instructionsMentioning :: T.Text -> GpsMap -> [(T.Text, [GpsInstruction])]
 instructionsMentioning l m =
-  -- ( case M.lookup l m of
-  --     Just instrs -> [(l, instrs)]
-  --     Nothing -> []
-  -- )
-  [ (k, a)
-  | (k, l') <- (M.assocs m),
-    let a =
-          filter
-            ( \case
-                Between l1 l2 -> l == l1 || l == l2
-                DistanceFrom _ l1 -> l == l1
-                _ -> False
-            )
-            l',
-    length a > 0
-  ]
+  ( case M.lookup l m of
+      Just instrs -> [(l, instrs)]
+      Nothing -> []
+  )
+    ++ [ (k, a)
+       | (k, l') <- (M.assocs m),
+         let a =
+               filter
+                 ( \case
+                     Between l1 l2 -> l == l1 || l == l2
+                     DistanceFrom _ l1 -> l == l1
+                     _ -> False
+                 )
+                 l',
+         length a > 0
+       ]
 
 locateInstruction :: GpsMap -> LocationMap -> GpsInstruction -> Maybe (Int, Int)
 locateInstruction m lm instr =
@@ -352,6 +357,9 @@ placements m lm =
       [(l, locate m lm l) | l <- M.keys m]
 
 -- this gets me to 335 / 548 placed, so I am missing another inference rule
+-- Between might be able to be chained, can I find some examples in the input?
+-- there are some second order things, e.g. A is between B/C and D/E -> B + C = D + E, implies 3 knowns -> 1 unknown
+-- Will take a look tomorrow
 findNewPlacements :: GpsMap -> LocationMap -> LocationMap
 findNewPlacements m lm =
   M.fromList $
@@ -363,6 +371,7 @@ findNewPlacements m lm =
           _ -> False,
         let (l1, l2) = betweenToPair instr,
         not (M.member l2 lm),
+        -- Known is Between Unknown and Known --> can find unknown
         let (x, y) = fromJust $ M.lookup l lm,
         let (x', y') = fromJust $ M.lookup l1 lm,
         -- l = (l1Loc + x) / 2
@@ -376,6 +385,7 @@ findNewPlacements m lm =
                _ -> False,
              let (l1, l2) = betweenToPair instr,
              not (M.member l1 lm),
+             -- reverse of previous rule, same logic
              let (x, y) = fromJust $ M.lookup l lm,
              let (x', y') = fromJust $ M.lookup l2 lm,
              -- l = (l1Loc + x) / 2
@@ -390,6 +400,7 @@ findNewPlacements m lm =
                _ -> False,
              let ((dx, dy), l) = distanceFromToPair instr,
              not (M.member l lm),
+             -- Known is DistanceFrom Unknown
              let (x, y) = fromJust $ M.lookup l' lm,
              -- ez.  I guess
              let (lx, ly) = (x - dx, y - dy)
@@ -399,12 +410,45 @@ findNewPlacements m lm =
 calculatePlacements :: GpsMap -> LocationMap -> LocationMap
 calculatePlacements m lm =
   let newPlacements = findNewPlacements m lm
-   in if length (trace ("new placements are " ++ show newPlacements) newPlacements) == 0
+   in if length newPlacements == 0
         then
           lm
         else
-          let nextLm = trace ("nextLm is " ++ show (M.union newPlacements lm)) (M.union newPlacements lm)
-           in calculatePlacements m (trace ("recursive call with " ++ show (placements m nextLm)) (M.union nextLm (placements m nextLm)))
+          let nextLm = (M.union newPlacements lm)
+           in calculatePlacements m (M.union nextLm (placements m nextLm))
+
+labelsBeneath :: T.Text -> GpsMap -> S.Set T.Text -> S.Set T.Text
+labelsBeneath l m visited =
+  if S.member l visited
+    then
+      visited
+    else
+      foldl'
+        ( \visited1 (s, instrlist) ->
+            let visited2 = labelsBeneath s m visited1
+             in foldl'
+                  ( \visited3 instr ->
+                      foldl'
+                        ( \visited4 l' ->
+                            labelsBeneath l' m visited4
+                        )
+                        visited3
+                        (labels instr)
+                  )
+                  visited2
+                  instrlist
+        )
+        (S.insert l visited)
+        (instructionsMentioning l m)
+
+-- these are the ones beneath X that we can place
+-- ghci > S.intersection (S.fromList $ M.keys finalPlacements) (labelsBeneath "X" m (S.empty))
+-- fromList ["BGJ", "BH", "BKP", "BM", "BSBB", "BVFQR", "CFFP", "CH", "CMF", "CQRMT", "CV", "CWDHBG", "D", "DBHF", "DCJR", "DD", "DP", "DQM", "DTHKT", "DW", "FD", "FGMHM", "FKFQ", "FQBMJ", "FVQHP", "GJSRG", "GMHKCC", "GNTSDT", "GVQMV", "HCWQ", "HDKDM", "HGNJV", "HMF", "HS", "JCV", "JDBMHQ", "JDVVCJ", "JDWDPQ", "JJ", "JKHF", "JNFWF", "JPJQT", "JQGWWC", "JRCDR", "KBPP", "KCTMNM", "KCWNF", "KHSK", "KHTTB", "KJ", "KMNBG", "KN", "KPKT", "KRWJMD", "MCBPF", "MCWH", "MDRNT", "MDTKMF", "MF", "MHQGT", "MKTQ", "MNVH", "MPTRKK", "MQFMSN", "MTKKKN", "MTVDD", "MWSQH", "NGPPDV", "NNMHN", "NNT", "NSHPGV", "NT", "NV", "NW", "PBHCG", "PBTDK", "PCC", "PFMKG", "PHP", "PJKWN", "PJTW", "PK", "PKGKK", "PNPSDB", "PNVFVM", "PQWD", "PQWWG", "PR", "PTMWNW", "PWK", "QBC", "QBJB", "QBMHTQ", "QF", "QGMCN", "QM", "QMF", "QMQT", "QNJ", "QNVG", "QPD", "QS", "QSBHJ", "QTDFT", "QVVMN", "QWWNRF", "RBBDGK", "RBBNHQ", "RJWBDB", "RNC", "RNCH", "RNV", "RNVGT", "RSRG", "RSVDN", "RWHKWM", "RWNBK", "RWP", "RWPPFH", "RWVHH", "SDWFK", "SGR", "SHVJ", "SJQ", "SMW", "SNFSQV", "SNGBCF", "SNWSF", "SPWPH", "SSVQK", "TC", "TCD", "TGP", "TJVPNW", "TPCRNS", "TSDTNQ", "TSHDNQ", "TSHN", "TSJMHV", "TV", "TVBNQ", "TWKDNK", "VBKKM", "VBMQG", "VBSJJT", "VCCBB", "VCKWFR", "VCWGP", "VGR", "VMJ", "VMVT", "VN", "VNKN", "VQFWB", "VRNGF", "VRWNSN", "VSGR", "VVH", "VW", "VWS", "VWTK", "WB", "WBPJN", "WCNT", "WDH", "WDWF", "WFBJK", "WFFMWK", "WFSGT", "WHWM", "WKQHW", "WMP", "WNB", "WQF", "WQT", "WRD", "WRV", "WS", "WVC", "WVH", "WVNB", "WW"]
+
+-- these are the ones we can't (yet)
+-- ghci > S.difference (labelsBeneath "X" m (S.empty)) (S.fromList $ M.keys finalPlacements)
+-- fromList ["B", "BBK", "BCCNF", "BCH", "BF", "BFCQ", "BFP", "BGBVGF", "BHCHWT", "BHMCJ", "BHS", "BJ", "BJDG", "BKDD", "BKHP", "BKWGHB", "BMP", "BMTSVV", "BNDGW", "BNNCFS", "BP", "BQF", "BQJQJQ", "BQQN", "BSRMWW", "BTFRPV", "BVBNN", "BVMR", "BVNJCT", "BWJK", "BWJSCN", "BWVDJN", "C", "CBKM", "CBKVMD", "CCP", "CGJPMR", "CHBWTC", "CJVMHF", "CJW", "CKBQ", "CMJ", "CNBP", "CP", "CSFVVF", "CSW", "CTFF", "CTNSRS", "CVRD", "CVTNMH", "CVWVG", "CWFBW", "CWSMJ", "DBHJ", "DBSJ", "DCF", "DFN", "DGBH", "DHHVFG", "DHT", "DJBHC", "DKSKJ", "DKWG", "DKWWS", "DN", "DNFJRN", "DNTNJ", "DPJPPV", "DPP", "DPPJJ", "DRCBN", "DSQ", "DSQMQ", "DTC", "DTG", "DV", "DVDS", "DWFCWH", "DWWM", "FBFBBF", "FBMKNP", "FC", "FCFQD", "FFB", "FFNN", "FGKR", "FGS", "FGTJW", "FHVDR", "FJD", "FJM", "FJNDJM", "FK", "FKBR", "FKKJ", "FKNB", "FN", "FNK", "FQVS", "FQW", "FRKDJ", "FS", "FSGWDR", "FSSGVV", "FTKPRM", "FVF", "FWCH", "FWFJ", "FWP", "G", "GB", "GBPB", "GC", "GCQGTT", "GCRHQW", "GCSPJC", "GGDHS", "GHB", "GHHWC", "GHM", "GJBHTW", "GKGJQG", "GKKDG", "GKVD", "GM", "GMGBK", "GN", "GNRW", "GPBWF", "GPPQ", "GPTBSK", "GPV", "GQPRKQ", "GR", "GRPKCF", "GS", "GSBP", "GSTW", "GSVWF", "GTKS", "GTTF", "GWKWP", "GWMWFT", "HCHJG", "HCSG", "HD", "HDVFMD", "HDWW", "HFDR", "HFM", "HFN", "HH", "HJSF", "HNNBK", "HNVWGS", "HPDNT", "HQWGMM", "HRMR", "HTF", "HTWGW", "HVC", "JCT", "JD", "JDD", "JDN", "JDVM", "JFCKT", "JFVSS", "JG", "JGFSH", "JH", "JHFWMK", "JKB", "JKFV", "JMWV", "JP", "JPTG", "JQD", "JQS", "JQSJ", "JQVF", "JSK", "JSVRS", "JTV", "JVH", "JVQSP", "JVR", "KB", "KBGPMS", "KBWGC", "KCFB", "KCFP", "KCH", "KCRN", "KDGCRW", "KGW", "KGWHD", "KJBPJ", "KJM", "KJN", "KK", "KQ", "KQPDJG", "KR", "KRQ", "KTHPRW", "KTQGVJ", "KVT", "KWBDH", "KWD", "KWK", "KWKR", "KWVG", "MBK", "MCG", "MDPB", "MDSTK", "MFJ", "MFMK", "MGBN", "MGS", "MH", "MJHR", "MK", "MKBNW", "MKJP", "MKVHQ", "MM", "MMMDGR", "MMPN", "MMPQTF", "MN", "MNBC", "MP", "MPSTJ", "MRTJQ", "MSFGH", "MT", "MTJC", "MW", "NB", "NCPM", "NDN", "NFKJ", "NFMG", "NGCNJ", "NGDHR", "NGQTHT", "NGT", "NHH", "NJ", "NKRW", "NKVMWF", "NM", "NMVCFK", "NNCVCD", "NQ", "NQWCJ", "NRPCB", "NSFH", "NSHJJH", "NSMVC", "NSVJST", "NTGR", "P", "PBCGS", "PBS", "PBTJMC", "PBWNQB", "PC", "PCCBN", "PCWB", "PDMHC", "PFPS", "PG", "PGHVHJ", "PHCVVJ", "PHKBH", "PJGBK", "PKNKVS", "PPFCC", "PPKB", "PQRHMQ", "PRVHVC", "PRVQR", "PV", "PVDC", "PVJWPG", "PWD", "QBF", "QBJDFR", "QBNBKJ", "QBQS", "QC", "QCB", "QCSCJ", "QFDJV", "QFHQT", "QGS", "QH", "QHRT", "QHWV", "QJBGT", "QKVGTK", "QMCK", "QMM", "QN", "QNJM", "QPBJCJ", "QPF", "QRB", "QRDWS", "QRGRP", "QT", "QTBFH", "QTFM", "QTMQ", "QTQSGR", "QVF", "QVKC", "QVWW", "QWG", "QWSFB", "RBH", "RCH", "RCN", "RDRNRF", "RH", "RHCSBF", "RHPD", "RJ", "RJBPCB", "RJTFM", "RK", "RKVH", "RMBGC", "RMD", "RMJFDW", "RN", "RNH", "RNTWF", "RP", "RPRVCR", "RPRVHD", "RPW", "RQHJ", "RQNPNV", "RRH", "RRNVH", "RRTG", "RSFSN", "RTNKBS", "RVC", "S", "SGQCS", "SGQHV", "SHS", "SJDQ", "SJTPQ", "SKRFR", "SMGJJ", "SMWKB", "SN", "SNJ", "SPNSR", "SPPGNT", "SQCKSK", "SQJVQ", "SQMN", "SQPGS", "SRM", "STQ", "SVMHHC", "SVW", "TBGVM", "TBM", "TBSB", "TF", "TFFCPP", "TFRG", "TG", "TGF", "THDD", "TJQJF", "TJVDBV", "TNH", "TNJR", "TNQ", "TPN", "TQ", "TQM", "TRM", "TSFHJ", "TSHP", "TT", "TTTFBP", "TVPKB", "TWFBT", "TWG", "TWV", "V", "VB", "VBDFG", "VBJDPQ", "VBPK", "VD", "VDBW", "VDTBV", "VFDTHK", "VFTK", "VGGV", "VGH", "VGJRCK", "VHRKHD", "VJFFS", "VJNQD", "VJSCM", "VMFH", "VMKVP", "VMVM", "VMWV", "VNQWNW", "VNTM", "VPB", "VPRC", "VRDRN", "VRR", "VS", "VSGF", "VSKGQ", "VTNDC", "VTPCNG", "VTVTH", "VWD", "VWFMQ", "WBC", "WCJGNS", "WCSR", "WD", "WDCDN", "WDQPC", "WFFC", "WFGP", "WGD", "WGRM", "WGRTF", "WHC", "WHWR", "WJBPD", "WJND", "WJPN", "WMB", "WNHKH", "WPBG", "WPQBW", "WQ", "WSCHPV", "WTGBV", "WTSHQR", "WV", "WVF", "WVHBV", "WVJGCH", "WWCQ", "WWK", "X"]
+-- some of these can never be placed but I'm not certain how fruitful pruning will be
 
 part2 :: T.Text -> String
 -- part2 t = let (x, y) = fromJust $ (locate (parseInput t) "X") in show x ++ "," ++ show y
