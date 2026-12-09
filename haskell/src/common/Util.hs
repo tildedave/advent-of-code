@@ -9,6 +9,7 @@ import Data.Foldable (maximumBy, minimumBy)
 import Data.Function (on)
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
+import Data.Set qualified as S
 import Data.Text qualified as T
 import Data.Void (Void)
 import Text.Megaparsec (Parsec, errorBundlePretty)
@@ -227,3 +228,6 @@ mostFrequent l = fst $ maximumBy (compare `on` snd) $ M.toList $ M.fromListWith 
 
 leastFrequent :: (Ord a) => [a] -> a
 leastFrequent l = fst $ minimumBy (compare `on` snd) $ M.toList $ M.fromListWith (+) $ (\x -> (x, 1 :: Integer)) <$> l
+
+distinct :: (Ord a) => [a] -> [a]
+distinct = S.toList . S.fromList
