@@ -23,10 +23,12 @@ trim = f . f
     f = reverse . dropWhile isSpace
 
 isqrt :: Int -> Int
-isqrt n = [x | x <- [0 ..], x * x >= n] !! 0
+isqrt n = let result = [x | x <- [0 ..], x * x >= n] !! 0 in if result * result == n then result else result - 1
 
 -- | isqrt
 -- >>> isqrt 9
+-- 3
+-- >>> isqrt 11
 -- 3
 compareInt :: (Ord a) => a -> a -> Int
 compareInt x y = case compare x y of
@@ -206,9 +208,9 @@ divUpper :: (Integral a) => a -> a -> a
 divUpper x y = (x + (y - 1)) `div` y
 
 -- | divUpper
--- >>> 3 `divUpper` 4
+-- >>> (3 :: Integer) `divUpper` 4
 -- 1
--- >>> 6 `divUpper` 3
+-- >>> (6 :: Integer) `divUpper` 3
 -- 2
 type Parser = Parsec Void T.Text
 

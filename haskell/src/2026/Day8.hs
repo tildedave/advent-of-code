@@ -1,9 +1,6 @@
 module Day8 where
 
-import Data.List (uncons)
-import Data.Maybe (fromJust)
 import Data.Text qualified as T
-import Debug.Trace (trace, traceShow)
 import Text.Megaparsec (many)
 import Text.Megaparsec.Char (lowerChar, space, string)
 import Text.Megaparsec.Char.Lexer qualified as L
@@ -64,8 +61,13 @@ isqrt :: Int -> Int
 isqrt n = [x | x <- [0 ..], x * x >= n] !! 0
 
 -- from Google
+-- n = (x + 1) * x / 2 --> 0 = x^2 + x - 2n -->
+-- (-1 +/- sqrt(1 + 8x)) / 2
 nextTriangularIndex :: Int -> Int
-nextTriangularIndex x = floor $ ((((1 :: Double) + sqrt (fromIntegral (8 * x + 1))) / 2))
+-- nextTriangularIndex x = (isqrt (8 * x + 1) + 1) `div` 2
+nextTriangularIndex x =
+  let n = floor $ ((((1 :: Double) + sqrt (fromIntegral (8 * x + 1))) / 2))
+   in if (n * (n + 1)) `div` 2 == x then (n - 1) else n
 
 -- next issue: we need to sometimes reverse the step down based on the parity
 -- of the index. that's where the need to see the triangular number above, so
@@ -75,13 +77,10 @@ nextTriangularIndex x = floor $ ((((1 :: Double) + sqrt (fromIntegral (8 * x + 1
 
 descend :: Int -> Int -> Int
 descend initialLength n =
-  let tindx = nextTriangularIndex n -- n was added during step idx
-      idx = if ((tindx * (tindx + 1)) `div` 2 == n) then (tindx - 1) else tindx
-      -- startOfSegment = ((idx - 1) * idx) `div` 2
+  let idx = nextTriangularIndex n -- n was added during step idx
       endOfSegment = ((idx + 1) * idx) `div` 2 -- (not inclusive)
       nextStart = idx - initialLength - 1
-   in -- nextEnd = idx - initialLength + idx -- (not inclusive)
-      nextStart + (endOfSegment - 1 - n)
+   in nextStart + (endOfSegment - 1 - n)
 
 -- Step 5:
 -- abcdeacbedccaed
