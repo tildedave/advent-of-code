@@ -23,7 +23,9 @@ trim = f . f
     f = reverse . dropWhile isSpace
 
 isqrt :: Int -> Int
-isqrt n = let result = [x | x <- [0 ..], x * x >= n] !! 0 in if result * result == n then result else result - 1
+isqrt n =
+  let result = [x | x <- [0 ..], x * x >= n] !! 0
+   in if result * result == n then result else result - 1
 
 -- | isqrt
 -- >>> isqrt 9
