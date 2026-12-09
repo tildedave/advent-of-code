@@ -35,5 +35,5 @@ main = do
     ["day8", "1"] -> printf "%s\n" (Day8.part1 contents)
     ["day8", "2"] -> printf "%s\n" (Day8.part2 contents)
     ["day9", "1"] -> printf "%d\n" (Day9.part1 contents)
-    ["day9", "1"] -> printf "%s\n" (Day9.part2 contents)
+    ["day9", "2"] -> printf "%d\n" (Day9.part2 contents)
     _ -> error "invalid argument"

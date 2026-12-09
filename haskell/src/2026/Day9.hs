@@ -1,11 +1,12 @@
 module Day9 where
 
-import Data.List (intercalate)
+import Data.List (intercalate, uncons)
 import Data.Map qualified as M
-import Data.Maybe (mapMaybe)
+import Data.Maybe (catMaybes, fromJust, listToMaybe, mapMaybe)
+import Data.Set qualified as S
 import Data.Text qualified as T
 import Debug.Trace (trace)
-import Util (Coord2d, Grid, bounds, gridAt, gridAt_, gridCoords, parseGridContents)
+import Util (Coord2d, Grid, bounds, cardinalNeighbors, gridAt, gridAt_, gridCoords, parseGridContents)
 
 -- six possibilities
 
@@ -20,15 +21,15 @@ data MainboardElem
   | Obstruction
   deriving (Eq)
 
-mainboardElemToChar :: MainboardElem -> Char
-mainboardElemToChar Vertical = '|'
-mainboardElemToChar Horizontal = '-'
-mainboardElemToChar FTrace = 'F'
-mainboardElemToChar S7Trace = '7'
-mainboardElemToChar LTrace = 'L'
-mainboardElemToChar JTrace = 'J'
-mainboardElemToChar Damaged = '.'
-mainboardElemToChar Obstruction = '#'
+instance (Show MainboardElem) where
+  show Vertical = "|"
+  show Horizontal = "-"
+  show FTrace = "F"
+  show S7Trace = "7"
+  show LTrace = "L"
+  show JTrace = "J"
+  show Damaged = "."
+  show Obstruction = "#"
 
 parseMainboardElem :: Char -> MainboardElem
 parseMainboardElem '|' = Vertical
@@ -65,8 +66,8 @@ parseInput t =
 -- 1853455
 
 -- I guess we'll put a bunch of conditionals here (shrug)
-potentiallyRepair :: Coord2d -> Grid Coord2d MainboardElem -> Maybe MainboardElem
-potentiallyRepair (x, y) g =
+repairPossibilities :: Coord2d -> Grid Coord2d MainboardElem -> [MainboardElem]
+repairPossibilities (x, y) g =
   if gridAt_ (x, y) g == Damaged
     then
       let up = gridAt (x, y - 1) g
@@ -74,24 +75,29 @@ potentiallyRepair (x, y) g =
           left = gridAt (x - 1, y) g
           right = gridAt (x + 1, y) g
        in if
-            | cannotConnectUp up && cannotConnectLeft left -> Just FTrace
-            | cannotConnectDown down && cannotConnectLeft left -> Just LTrace
-            | cannotConnectUp up && cannotConnectRight right -> Just S7Trace
-            | cannotConnectDown down && cannotConnectRight right -> Just JTrace
-            | cannotConnectUp up && cannotConnectDown down -> Just Horizontal
-            | cannotConnectLeft left && cannotConnectRight right -> Just Vertical
-            | mustConnectLeft left && mustConnectDown down -> Just S7Trace
-            | mustConnectRight right && mustConnectDown down -> Just FTrace
-            | mustConnectUp up && mustConnectDown down -> Just Vertical
-            | mustConnectLeft left && mustConnectRight right -> Just Horizontal
-            | mustConnectLeft left && mustConnectUp up -> Just JTrace
-            | mustConnectRight right && mustConnectUp up -> Just LTrace
-            -- \| (mustConnectRight right || mustConnectDown down) && isUnconnectable left && isUnconnectable up -> Just FTrace
-            -- \| (mustConnectRight right || mustConnectUp up) && isUnconnectable left && isUnconnectable down -> Just LTrace
-            -- \| (mustConnectLeft left || mustConnectDown down) && isUnconnectable up && isUnconnectable right -> Just S7Trace
-            | otherwise -> Nothing
+            | cannotConnectUp up && cannotConnectLeft left -> [FTrace]
+            | cannotConnectDown down && cannotConnectLeft left -> [LTrace]
+            | cannotConnectUp up && cannotConnectRight right -> [S7Trace]
+            | cannotConnectDown down && cannotConnectRight right -> [JTrace]
+            | cannotConnectUp up && cannotConnectDown down -> [Horizontal]
+            | cannotConnectLeft left && cannotConnectRight right -> [Vertical]
+            | mustConnectLeft left && mustConnectDown down -> [S7Trace]
+            | mustConnectRight right && mustConnectDown down -> [FTrace]
+            | mustConnectUp up && mustConnectDown down -> [Vertical]
+            | mustConnectLeft left && mustConnectRight right -> [Horizontal]
+            | mustConnectLeft left && mustConnectUp up -> [JTrace]
+            | mustConnectRight right && mustConnectUp up -> [LTrace]
+            | otherwise ->
+                catMaybes $
+                  [ if canConnectUp up && canConnectLeft left then Just JTrace else Nothing,
+                    if canConnectUp up && canConnectRight right then Just LTrace else Nothing,
+                    if canConnectUp up && canConnectDown down then Just Vertical else Nothing,
+                    if canConnectDown down && canConnectLeft left then Just S7Trace else Nothing,
+                    if canConnectDown down && canConnectRight right then Just FTrace else Nothing,
+                    if canConnectLeft left && canConnectRight right then Just Horizontal else Nothing
+                  ]
     else
-      Nothing
+      []
   where
     isUnconnectable a = (a == Nothing || a == Just Obstruction)
     cannotConnectDown a = isUnconnectable a || (a == Just FTrace || a == Just Horizontal || a == Just S7Trace)
@@ -102,6 +108,22 @@ potentiallyRepair (x, y) g =
     mustConnectRight a = (a == Just S7Trace || a == Just JTrace || a == Just Horizontal)
     mustConnectUp a = (a == Just FTrace || a == Just S7Trace || a == Just Vertical)
     mustConnectDown a = (a == Just LTrace || a == Just JTrace || a == Just Vertical)
+    canConnectUp = not . cannotConnectUp
+    canConnectDown = not . cannotConnectDown
+    canConnectLeft = not . cannotConnectLeft
+    canConnectRight = not . cannotConnectRight
+
+potentiallyRepair :: Coord2d -> Grid Coord2d MainboardElem -> Maybe MainboardElem
+potentiallyRepair (x, y) g =
+  if gridAt_ (x, y) g == Damaged
+    then case repairPossibilities (x, y) g of
+      [e] -> Just e
+      _ -> Nothing
+    else Nothing
+
+-- repairPossibilities :: Grid Coord2d MainboardElem -> Coord2d -> [MainboardElem]
+-- repairPossibilities g (x, y) =
+--     where up = (x + 1)
 
 -- connectsDown :: MainboardElem -> Bool
 -- connectsDown trace = trace `elem` [Vertical, FTrace, S7Trace]
@@ -117,7 +139,7 @@ potentiallyRepair (x, y) g =
 
 gridToString :: Grid Coord2d MainboardElem -> String
 gridToString g =
-  intercalate "\n" [[mainboardElemToChar (gridAt_ (x, y) g) | x <- [0 .. xmax]] | y <- [0 .. ymax]]
+  intercalate "\n" [[show (gridAt_ (x, y) g) !! 0 | x <- [0 .. xmax]] | y <- [0 .. ymax]]
   where
     (xmax, ymax) = bounds g
 
@@ -146,5 +168,55 @@ part1 t =
 -- 290521
 -- >>> part1 "..........\n.|.F..|...\n..|....-..\n...L.F-..J\nL...#...-.\n.....-...|\n..7#L..|..\n|.........\n..||..-.-.\n.........."
 -- 1853455
+
+-- the good news seems to be that for my input, the regions that need to be
+-- filled in are fairly small.  biggest seems to be ~20.  we can probably just
+-- dfs/bfs search here
+
+floodFillDamaged :: Grid Coord2d MainboardElem -> Coord2d -> S.Set Coord2d -> S.Set Coord2d
+floodFillDamaged g coord visited =
+  foldl'
+    (\visited' n -> if S.member n visited' then visited' else floodFillDamaged g n visited')
+    (S.insert coord visited)
+    (filter (\c -> gridAt c g == Just Damaged) (cardinalNeighbors g coord))
+
+damagedRegions :: Grid Coord2d MainboardElem -> [S.Set Coord2d]
+damagedRegions g =
+  snd $
+    foldl'
+      ( \(allPlaced, regions) coord ->
+          if
+            | S.member coord allPlaced -> (allPlaced, regions)
+            | not (gridAt coord g == Just Damaged) -> (allPlaced, regions)
+            | otherwise ->
+                let newRegion = floodFillDamaged g coord S.empty
+                 in (S.union allPlaced newRegion, newRegion : regions)
+      )
+      (S.empty, [])
+      (gridCoords g)
+
+repairRegion :: Grid Coord2d MainboardElem -> S.Set Coord2d -> Maybe (Grid Coord2d MainboardElem)
+repairRegion g s =
+  case S.minView s of
+    Nothing -> Just g
+    Just (nextCoord, rest) ->
+      listToMaybe $
+        mapMaybe
+          (\e -> repairRegion (M.insert nextCoord e g) rest)
+          (repairPossibilities nextCoord g)
+
 part2 :: T.Text -> Int
-part2 _ = 1
+part2 t =
+  let initialGrid =
+        fst $
+          ( ( dropWhile (\(_, n) -> n > 0) $
+                iterate (\(g, _) -> repairGrid g) ((parseInput t), 1)
+            )
+              !! 0
+          )
+      finalGrid = foldl' (\g region -> fromJust $ repairRegion g region) initialGrid (damagedRegions initialGrid)
+   in totalPrintTime (trace (gridToString finalGrid) finalGrid)
+
+-- | part2
+-- >>> part2 "..........\n.|.F..|...\n..|....-..\n...L.F-..J\nL...#...-.\n.....-...|\n..7#L..|..\n|.........\n..||..-.-.\n.........."
+-- 2663193
