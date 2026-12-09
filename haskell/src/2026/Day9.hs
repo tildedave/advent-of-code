@@ -75,26 +75,26 @@ repairPossibilities (x, y) g =
           left = gridAt (x - 1, y) g
           right = gridAt (x + 1, y) g
        in if
-            | cannotConnectUp up && cannotConnectLeft left -> [FTrace]
-            | cannotConnectDown down && cannotConnectLeft left -> [LTrace]
-            | cannotConnectUp up && cannotConnectRight right -> [S7Trace]
-            | cannotConnectDown down && cannotConnectRight right -> [JTrace]
-            | cannotConnectUp up && cannotConnectDown down -> [Horizontal]
-            | cannotConnectLeft left && cannotConnectRight right -> [Vertical]
-            | mustConnectLeft left && mustConnectDown down -> [S7Trace]
-            | mustConnectRight right && mustConnectDown down -> [FTrace]
-            | mustConnectUp up && mustConnectDown down -> [Vertical]
-            | mustConnectLeft left && mustConnectRight right -> [Horizontal]
-            | mustConnectLeft left && mustConnectUp up -> [JTrace]
-            | mustConnectRight right && mustConnectUp up -> [LTrace]
+            | cannotConnectUp up && cannotConnectLeft left && canConnectRight right && canConnectDown down -> [FTrace]
+            | cannotConnectDown down && cannotConnectLeft left && canConnectUp up && canConnectRight right -> [LTrace]
+            | cannotConnectUp up && cannotConnectRight right && canConnectDown down && canConnectLeft left -> [S7Trace]
+            | cannotConnectDown down && cannotConnectRight right && canConnectLeft left && canConnectUp up -> [JTrace]
+            | cannotConnectUp up && cannotConnectDown down && canConnectLeft left && canConnectRight right -> [Horizontal]
+            | cannotConnectLeft left && cannotConnectRight right && canConnectUp up && canConnectDown down -> [Vertical]
+            | mustConnectLeft left && mustConnectDown down && notForcedRight right && notForcedUp up -> [S7Trace]
+            | mustConnectRight right && mustConnectDown down && notForcedUp up && notForcedLeft left -> [FTrace]
+            | mustConnectUp up && mustConnectDown down && notForcedLeft left && notForcedRight right -> [Vertical]
+            | mustConnectLeft left && mustConnectRight right && notForcedUp up && notForcedDown down -> [Horizontal]
+            | mustConnectLeft left && mustConnectUp up && notForcedRight right && notForcedDown down -> [JTrace]
+            | mustConnectRight right && mustConnectUp up && notForcedLeft left && notForcedDown down -> [LTrace]
             | otherwise ->
                 catMaybes $
-                  [ if canConnectUp up && canConnectLeft left then Just JTrace else Nothing,
-                    if canConnectUp up && canConnectRight right then Just LTrace else Nothing,
-                    if canConnectUp up && canConnectDown down then Just Vertical else Nothing,
-                    if canConnectDown down && canConnectLeft left then Just S7Trace else Nothing,
-                    if canConnectDown down && canConnectRight right then Just FTrace else Nothing,
-                    if canConnectLeft left && canConnectRight right then Just Horizontal else Nothing
+                  [ if canConnectUp up && canConnectLeft left && notForcedRight right && notForcedDown down then Just JTrace else Nothing,
+                    if canConnectUp up && canConnectRight right && notForcedLeft left && notForcedDown down then Just LTrace else Nothing,
+                    if canConnectUp up && canConnectDown down && notForcedLeft left && notForcedRight right then Just Vertical else Nothing,
+                    if canConnectDown down && canConnectLeft left && notForcedRight right && notForcedUp up then Just S7Trace else Nothing,
+                    if canConnectDown down && canConnectRight right && notForcedUp up && notForcedLeft left then Just FTrace else Nothing,
+                    if canConnectLeft left && canConnectRight right && notForcedUp up && notForcedDown down then Just Horizontal else Nothing
                   ]
     else
       []
@@ -108,6 +108,10 @@ repairPossibilities (x, y) g =
     mustConnectRight a = (a == Just S7Trace || a == Just JTrace || a == Just Horizontal)
     mustConnectUp a = (a == Just FTrace || a == Just S7Trace || a == Just Vertical)
     mustConnectDown a = (a == Just LTrace || a == Just JTrace || a == Just Vertical)
+    notForcedLeft = not . mustConnectLeft
+    notForcedRight = not . mustConnectRight
+    notForcedDown = not . mustConnectDown
+    notForcedUp = not . mustConnectUp
     canConnectUp = not . cannotConnectUp
     canConnectDown = not . cannotConnectDown
     canConnectLeft = not . cannotConnectLeft
