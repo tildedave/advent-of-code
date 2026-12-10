@@ -6,7 +6,7 @@ import Data.Set qualified as S
 import Data.Text qualified as T
 import Debug.Trace (trace, traceShow)
 import Search (dijkstraSearch)
-import Util (Coord2d, Grid, Neighbors (neighbors), cardinalNeighbors, gridAt_, parseGrid)
+import Util (Coord2d, Direction (East, North, South, West), Grid, Neighbors (neighbors), add2, cardinalNeighbors, gridAt, gridAt_, parseGrid)
 
 robotPositions :: Grid Coord2d Char -> [Coord2d]
 robotPositions g =
@@ -47,15 +47,34 @@ neighborsPart1 :: Grid Coord2d Char -> Coord2d -> [Coord2d]
 neighborsPart1 g pos =
   [n | n <- cardinalNeighbors g pos, gridAt_ n g /= '#']
 
-solveRegion :: Grid Coord2d Char -> Int
-solveRegion g =
+solvePart1 :: Grid Coord2d Char -> Int
+solvePart1 g =
   sum $ [snd $ fromJust $ snd $ dijkstraSearch start (neighborsPart1 g) (\c -> gridAt_ c g == 'S') (const False) | start <- robotPositions g]
 
 part1 :: T.Text -> Int
 part1 t =
-  product [solveRegion grid | grid <- grids]
+  product [solvePart1 grid | grid <- grids]
   where
     grids = parseInput t
 
+allMove :: Grid Coord2d Char -> [Coord2d] -> Direction -> [Coord2d]
+allMove g coords dir =
+  [if gridAt (nx, ny) g == Just '#' then (x, y) else (nx, ny) | (x, y) <- coords, let (nx, ny) = add2 delta (x, y)]
+  where
+    delta = case dir of North -> (0, -1); South -> (0, 1); East -> (1, 0); West -> (-1, 0)
+
+neighborsPart2 :: Grid Coord2d Char -> [Coord2d] -> [[Coord2d]]
+neighborsPart2 g pos =
+  map (allMove g pos) [North, South, East, West]
+
+isGoalPart2 :: Grid Coord2d Char -> [Coord2d] -> Bool
+isGoalPart2 g = all (\c -> gridAt c g == Just 'S')
+
+solvePart2 :: Grid Coord2d Char -> Int
+solvePart2 g =
+  snd $ fromJust $ snd $ dijkstraSearch (robotPositions g) (neighborsPart2 g) (isGoalPart2 g) (const False)
+
 part2 :: T.Text -> Int
-part2 = part1
+part2 t = product [solvePart2 grid | grid <- grids]
+  where
+    grids = parseInput t
