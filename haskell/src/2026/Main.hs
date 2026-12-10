@@ -2,6 +2,7 @@ module Main where
 
 import Data.Text (pack, stripEnd)
 import Day1 (part1, part2)
+import Day10 (part1, part2)
 import Day2 (part1, part2)
 import Day3 (part1, part2)
 import Day4 (part1, part2)
@@ -36,4 +37,6 @@ main = do
     ["day8", "2"] -> printf "%s\n" (Day8.part2 contents)
     ["day9", "1"] -> printf "%d\n" (Day9.part1 contents)
     ["day9", "2"] -> printf "%d\n" (Day9.part2 contents)
+    ["day10", "1"] -> printf "%d\n" (Day10.part1 contents)
+    ["day10", "2"] -> printf "%d\n" (Day10.part2 contents)
     _ -> error "invalid argument"
