@@ -8,7 +8,6 @@ import Data.Heap qualified as H
 import Data.Map.Strict qualified as M
 import Data.Maybe (fromJust)
 import Data.Set qualified as S
-import Debug.Trace (traceShow)
 
 type DijkstraState a = (Ord a) => (M.Map a Int, S.Set a, MinPrioHeap Int (Int, a))
 
@@ -58,7 +57,7 @@ aStarM start getNeighbors (isGoal :: a -> m Bool) (h :: a -> Int) (shouldPrune :
                     goal <- isGoal next
                     if goal
                       then
-                        pure (distances, traceShow d (Just (next, d)))
+                        pure (distances, Just (next, d))
                       else do
                         neighbors <- getNeighbors next
                         loop $
