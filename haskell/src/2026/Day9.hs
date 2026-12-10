@@ -3,6 +3,8 @@ module Day9 where
 import Data.List (intercalate)
 import Data.Map qualified as M
 import Data.Maybe (catMaybes, fromJust, listToMaybe, mapMaybe)
+import Data.Sequence (Seq (..), (|>))
+import Data.Sequence qualified as Seq
 import Data.Set qualified as S
 import Data.Text qualified as T
 import Debug.Trace (trace)
@@ -250,36 +252,38 @@ mainboardNeighbors g (x, y) =
     FTrace -> [(x + 1, y), (x, y + 1)]
     e -> error ("invalid: " ++ show (x, y) ++ " " ++ show e)
 
+hasCycle :: Grid Coord2d MainboardElem -> Coord2d -> Int -> (Bool, S.Set Coord2d)
+hasCycle g coord maxWalk =
+  walk (Seq.singleton (coord, Nothing, 0), S.singleton coord)
+  where
+    walk (Empty, visited) = (False, visited)
+    walk (((node, prev, dist) :<| nextQueue), visited)
+      | dist == maxWalk = walk (nextQueue, visited)
+      | any (`S.member` visited) others = (True, visited)
+      | otherwise =
+          walk
+            ( foldl'
+                (\(queue', visited') next -> (queue' |> (next, Just node, dist + 1), S.insert next visited'))
+                (nextQueue, visited)
+                others
+            )
+      where
+        others = filter (\c -> Just c /= prev && not (isDamaged (gridAt_ c g))) (mainboardNeighbors g node)
+
 -- seems like this isn't working
--- isValidRepair :: Grid Coord2d MainboardElem -> S.Set Coord2d -> Bool
--- isValidRepair g s =
---   let anyCycle node prev visited =
---         let neighbors =
---               filter
---                 ( \c ->
---                     S.member c s && case prev of
---                       Just p -> not (c == p)
---                       Nothing -> True
---                 )
---                 (mainboardNeighbors g node)
---          in case neighbors of
---               [] -> (False, visited)
---               next : _ ->
---                 if S.member next visited
---                   then (True, visited)
---                   else
---                     anyCycle next (Just node) (S.insert next visited)
---       decomposeCycles unvisited =
---         case (S.minView unvisited) of
---           Nothing -> True
---           Just (node, nextUnvisited) ->
---             let (isCycle, visited) = anyCycle node Nothing (S.singleton node)
---              in if isCycle
---                   then
---                     False
---                   else
---                     decomposeCycles (S.difference nextUnvisited visited)
---    in decomposeCycles s
+isValidRepair :: Grid Coord2d MainboardElem -> S.Set Coord2d -> Bool
+isValidRepair g s =
+  let decomposeCycles unvisited =
+        case (S.minView unvisited) of
+          Nothing -> True
+          Just (node, nextUnvisited) ->
+            let (isCycle, visited) = hasCycle g node 500
+             in if isCycle
+                  then
+                    False
+                  else
+                    decomposeCycles (S.difference nextUnvisited visited)
+   in decomposeCycles s
 
 -- find neighbors, walk to one of them (doesn't matter)
 
@@ -300,7 +304,11 @@ part2 t =
           then case repairPossibilities node grid of
             [] -> (trace "Backtrack (impossible repair)" Nothing)
             -- (trace ("Choosing " ++ show e ++ " for " ++ show node) e)
-            l -> listToMaybe $ mapMaybe (\e -> walk node prev visited (M.insert node e grid)) l
+            l ->
+              listToMaybe $
+                mapMaybe
+                  (\e -> walk node prev visited (M.insert node e grid))
+                  l
           else
             let next = fromJust $ listToMaybe $ filter (\c -> if Just c == prev then False else True) (mainboardNeighbors grid node)
                 nextVisited = S.insert node visited
@@ -310,9 +318,9 @@ part2 t =
                       then
                         Just grid
                       else
-                        (trace ("Backtrack (visited " ++ show next ++ " before, have not visited everything yet)") (trace (visitedToString grid nextVisited) Nothing))
+                        (trace ("Backtrack (visited " ++ show next ++ " before, have not visited everything yet)") (Nothing))
                   else walk next (Just node) nextVisited grid
-   in case walk start Nothing S.empty initialGrid of
+   in case walk start Nothing S.empty finalGrid of
         Just grid -> totalPrintTime grid
         Nothing -> -1000
   where
@@ -323,7 +331,20 @@ part2 t =
           )
             !! 0
         )
-    visitable = (M.filter (\e -> not (e == Obstruction)) (trace (gridToString initialGrid) initialGrid))
+    regions = damagedRegions initialGrid
+    finalGrid =
+      foldl'
+        ( \unrepairedGrid region ->
+            let repairs = (repairRegion unrepairedGrid region) -- each is a potential "next grid"
+                validRepairs = filter (\g -> isValidRepair g region) repairs
+             in case validRepairs of
+                  [] -> unrepairedGrid -- error "should have had at least one valid repair"
+                  [g] -> trace ("filled in a region of size " ++ (show $ S.size region)) g
+                  l -> trace ("not (yet) choosing between " ++ (show $ length l) ++ " fills - region has size " ++ (show $ S.size region)) unrepairedGrid
+        )
+        initialGrid
+        regions
+    visitable = (M.filter (\e -> not (e == Obstruction)) (trace (gridToString finalGrid) finalGrid))
     start = (M.keys visitable) !! 0
 
 --       finalGrid = foldl' (\g region -> fromJust $ repairRegion g region) initialGrid (damagedRegions initialGrid)
