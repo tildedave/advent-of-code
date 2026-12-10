@@ -21,7 +21,7 @@ data MainboardElem
   | JTrace
   | Damaged
   | Obstruction
-  deriving (Eq)
+  deriving (Eq, Ord)
 
 instance (Show MainboardElem) where
   show Vertical = "|"
@@ -277,13 +277,17 @@ isValidRepair g s =
         case (S.minView unvisited) of
           Nothing -> True
           Just (node, nextUnvisited) ->
-            let (isCycle, visited) = hasCycle g node 500
+            let (isCycle, visited) = hasCycle g node 2000
              in if isCycle
                   then
                     False
                   else
                     decomposeCycles (S.difference nextUnvisited visited)
    in decomposeCycles s
+
+validRepairs :: Grid Coord2d MainboardElem -> S.Set Coord2d -> [Grid Coord2d MainboardElem]
+validRepairs g s =
+  let repairs = (repairRegion g s) in filter (\g' -> isValidRepair g' s) repairs
 
 -- find neighbors, walk to one of them (doesn't matter)
 
@@ -292,25 +296,26 @@ isValidRepair g s =
 part2 :: T.Text -> Int
 part2 t =
   let walk node prev visited grid =
-        -- if S.member node (trace ("Visiting " ++ show node ++ " (" ++ show (S.size visited) ++ "/" ++ show (M.size grid) ++ ")") visited)
-        --   then
-        --     if S.size (trace ("VISITED: " ++ (visitedToString grid visited)) visited) == M.size visitable -- must also ensure that we covered everything
-        --       then
-        --         Just grid
-        --       else
-        --         trace "Backtrack (did not visit every node)" (trace ("VISITED: " ++ (visitedToString grid visited)) Nothing)
-        --   else
         if isDamaged (gridAt_ node grid)
-          then case repairPossibilities node grid of
-            [] -> (trace "Backtrack (impossible repair)" Nothing)
-            -- (trace ("Choosing " ++ show e ++ " for " ++ show node) e)
-            l ->
-              listToMaybe $
-                mapMaybe
-                  (\e -> walk node prev visited (M.insert node e grid))
-                  l
+          then
+            let choices = fromJust $ M.lookup node possibilities
+                currentRegion = floodFillDamaged grid node (S.empty)
+             in ( if
+                    | S.size choices == 0 -> (trace "Backtrack (impossible repair)" Nothing)
+                    | otherwise ->
+                        listToMaybe $
+                          mapMaybe
+                            ( \e ->
+                                let nextGrid = (M.insert node e grid)
+                                 in case (validRepairs nextGrid (trace ("attempting repair of region " ++ show currentRegion ++ " of size " ++ show (S.size currentRegion)) (S.delete node currentRegion))) of
+                                      [] -> trace "there was no repair" Nothing
+                                      [g] -> trace "there was a canonical repair" $ walk node prev visited g
+                                      _ -> trace "there was no canonical repair" $ walk node prev visited nextGrid
+                            )
+                            (S.toList choices)
+                )
           else
-            let next = fromJust $ listToMaybe $ filter (\c -> if Just c == prev then False else True) (mainboardNeighbors grid node)
+            let next = fromJust $ listToMaybe $ filter (\c -> Just c /= prev) (mainboardNeighbors grid node)
                 nextVisited = S.insert node visited
              in if S.member next nextVisited
                   then
@@ -318,9 +323,9 @@ part2 t =
                       then
                         Just grid
                       else
-                        (trace ("Backtrack (visited " ++ show next ++ " before, have not visited everything yet)") (Nothing))
+                        (trace ("Backtrack (visited " ++ show next ++ " before, have not visited everything yet); visited " ++ show (S.size nextVisited) ++ "/" ++ show (M.size visitable)) (Nothing))
                   else walk next (Just node) nextVisited grid
-   in case walk start Nothing S.empty finalGrid of
+   in case walk (trace ("Starting at " ++ show start) start) Nothing S.empty finalGrid of
         Just grid -> totalPrintTime grid
         Nothing -> -1000
   where
@@ -332,17 +337,32 @@ part2 t =
             !! 0
         )
     regions = damagedRegions initialGrid
-    finalGrid =
+    (finalGrid, possibilities) =
       foldl'
-        ( \unrepairedGrid region ->
-            let repairs = (repairRegion unrepairedGrid region) -- each is a potential "next grid"
-                validRepairs = filter (\g -> isValidRepair g region) repairs
-             in case validRepairs of
-                  [] -> unrepairedGrid -- error "should have had at least one valid repair"
-                  [g] -> trace ("filled in a region of size " ++ (show $ S.size region)) g
-                  l -> trace ("not (yet) choosing between " ++ (show $ length l) ++ " fills - region has size " ++ (show $ S.size region)) unrepairedGrid
+        ( \(unrepairedGrid, possibilities') region ->
+            case (validRepairs unrepairedGrid region) of
+              [] -> error "should have had at least one valid repair"
+              [g] -> (g, possibilities')
+              -- I can narrow it down to 1.3 million possible grids, which is
+              -- tractable, definitely more tractable than the current
+              -- copying the grid that many times seems awful
+              l ->
+                let coordPossibilities =
+                      S.toList $
+                        S.map (\coord -> (trace (show (coord, S.fromList $ map (\g -> gridAt_ coord g) l)) (coord, S.fromList $ map (\g -> gridAt_ coord g) l))) region
+                 in ( ( foldl'
+                          ( \g (c, s) ->
+                              if
+                                | S.size s == 1 -> (M.insert c (S.findMin s) g)
+                                | otherwise -> g
+                          )
+                          unrepairedGrid
+                          coordPossibilities
+                      ),
+                      M.union possibilities' (M.fromList coordPossibilities)
+                    )
         )
-        initialGrid
+        (initialGrid, M.empty)
         regions
     visitable = (M.filter (\e -> not (e == Obstruction)) (trace (gridToString finalGrid) finalGrid))
     start = (M.keys visitable) !! 0
