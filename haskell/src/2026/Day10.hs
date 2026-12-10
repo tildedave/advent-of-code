@@ -2,11 +2,10 @@ module Day10 where
 
 import Data.Map qualified as M
 import Data.Maybe (fromJust)
-import Data.Set qualified as S
 import Data.Text qualified as T
 import Debug.Trace (trace, traceShow)
-import Search (dijkstraSearch)
-import Util (Coord2d, Direction (East, North, South, West), Grid, Neighbors (neighbors), add2, cardinalNeighbors, gridAt, gridAt_, parseGrid)
+import Search (aStar, dijkstraSearch)
+import Util (Coord2d, Direction (East, North, South, West), Grid, add2, cardinalNeighbors, gridAt, gridAt_, manhattanDistance, parseGrid)
 
 robotPositions :: Grid Coord2d Char -> [Coord2d]
 robotPositions g =
@@ -49,7 +48,10 @@ neighborsPart1 g pos =
 
 solvePart1 :: Grid Coord2d Char -> Int
 solvePart1 g =
-  sum $ [snd $ fromJust $ snd $ dijkstraSearch start (neighborsPart1 g) (\c -> gridAt_ c g == 'S') (const False) | start <- robotPositions g]
+  sum $ [snd $ fromJust $ snd $ dijkstraSearch start (neighborsPart1 g) (== goal) (const False) | (start, goal) <- zip starts goals]
+  where
+    starts = (M.keys $ M.filter (== '@') g)
+    goals = (M.keys $ M.filter (== 'S') g)
 
 part1 :: T.Text -> Int
 part1 t =
@@ -67,14 +69,18 @@ neighborsPart2 :: Grid Coord2d Char -> [Coord2d] -> [[Coord2d]]
 neighborsPart2 g pos =
   map (allMove g pos) [North, South, East, West]
 
-isGoalPart2 :: Grid Coord2d Char -> [Coord2d] -> Bool
-isGoalPart2 g = all (\c -> gridAt c g == Just 'S')
+heuristicPart2 :: [Coord2d] -> [Coord2d] -> Int
+heuristicPart2 goals coords =
+  maximum $ (uncurry manhattanDistance) <$> zip goals coords
 
 solvePart2 :: Grid Coord2d Char -> Int
 solvePart2 g =
-  snd $ fromJust $ snd $ dijkstraSearch (robotPositions g) (neighborsPart2 g) (isGoalPart2 g) (const False)
+  snd $ fromJust $ snd $ aStar starts (neighborsPart2 g) (== goals) (heuristicPart2 goals) (const False)
+  where
+    starts = (M.keys $ M.filter (== '@') g)
+    goals = (M.keys $ M.filter (== 'S') g)
 
 part2 :: T.Text -> Int
-part2 t = product [solvePart2 grid | grid <- grids]
+part2 t = product [traceShow r r | grid <- grids, let r = (solvePart2 grid)]
   where
     grids = parseInput t

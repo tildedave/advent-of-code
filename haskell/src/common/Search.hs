@@ -5,17 +5,18 @@ module Search where
 import Control.Monad.Identity (Identity (runIdentity))
 import Data.Heap (MinPrioHeap)
 import Data.Heap qualified as H
-import Data.Map qualified as M
+import Data.Map.Strict qualified as M
 import Data.Maybe (fromJust)
 import Data.Set qualified as S
+import Debug.Trace (traceShow)
 
-type DijkstraState a = (Ord a) => (M.Map a Int, S.Set a, MinPrioHeap Int a)
+type DijkstraState a = (Ord a) => (M.Map a Int, S.Set a, MinPrioHeap Int (Int, a))
 
-addNextState :: (Ord a) => a -> Int -> DijkstraState a -> DijkstraState a
-addNextState node d (distances, visited, queue) =
-  ( M.insert node d distances,
+addNextState :: (Ord a) => a -> Int -> Int -> DijkstraState a -> DijkstraState a
+addNextState node hValue dist (distances, visited, queue) =
+  ( M.insert node dist distances,
     visited,
-    H.insert (d, node) queue
+    H.insert (hValue + dist, (dist, node)) queue
   )
 
 distanceState :: (Ord a) => a -> DijkstraState a -> Maybe Int
@@ -31,32 +32,33 @@ isNodeCloser node d state =
     Nothing -> True
     Just d' -> d + 1 < d'
 
-dijkstraSearchM :: forall a m. (Ord a, Monad m) => a -> (a -> m [a]) -> (a -> m Bool) -> (a -> m Bool) -> m (M.Map a Int, Maybe (a, Int))
-dijkstraSearchM start getNeighbors (isGoal :: a -> m Bool) (shouldPrune :: a -> m Bool) =
+aStarM :: forall a m. (Ord a, Monad m) => a -> (a -> m [a]) -> (a -> m Bool) -> (a -> Int) -> (a -> m Bool) -> m (M.Map a Int, Maybe (a, Int))
+aStarM start getNeighbors (isGoal :: a -> m Bool) (h :: a -> Int) (shouldPrune :: a -> m Bool) =
   loop
     ( M.singleton start (0 :: Int),
       S.empty,
-      H.fromList [(0 :: Int, start)]
+      H.singleton (h start, (0, start))
     )
   where
     loop :: DijkstraState a -> m (M.Map a Int, Maybe (a, Int))
     loop (distances, visited, queue) =
-      case H.viewHead queue of
+      case H.view queue of
         -- apparently pure is the cool new way to write return
         Nothing -> pure (distances, Nothing)
-        Just (d, next) ->
+        Just ((_, (d, next)), nextQueue) ->
           if
-            | next `S.member` visited -> loop (distances, visited, H.drop 1 queue)
+            | d > M.findWithDefault maxBound next distances -> loop (distances, visited, nextQueue)
+            | next `S.member` visited -> loop (distances, visited, nextQueue)
             | otherwise -> do
                 prune <- shouldPrune next
                 if prune
                   then
-                    loop (distances, visited, H.drop 1 queue)
+                    loop (distances, visited, nextQueue)
                   else do
                     goal <- isGoal next
                     if goal
                       then
-                        pure (distances, Just (next, fromJust $ M.lookup next distances))
+                        pure (distances, traceShow d (Just (next, d)))
                       else do
                         neighbors <- getNeighbors next
                         loop $
@@ -64,12 +66,16 @@ dijkstraSearchM start getNeighbors (isGoal :: a -> m Bool) (shouldPrune :: a -> 
                             ( \neighbor state ->
                                 if
                                   | isVisitedState neighbor state -> state
-                                  | isNodeCloser neighbor d state -> addNextState neighbor (d + 1) state
+                                  | isNodeCloser neighbor d state -> addNextState neighbor (h neighbor) (d + 1) state
                                   | otherwise -> state
                             )
-                            (distances, S.insert next visited, H.drop 1 queue)
+                            (distances, S.insert next visited, nextQueue)
                             neighbors
 
 dijkstraSearch :: (Ord a) => a -> (a -> [a]) -> (a -> Bool) -> (a -> Bool) -> (M.Map a Int, Maybe (a, Int))
 dijkstraSearch start getNeighbors isGoal shouldCutoff =
-  runIdentity $ dijkstraSearchM start (pure . getNeighbors) (pure . isGoal) (pure . shouldCutoff)
+  runIdentity $ aStarM start (pure . getNeighbors) (pure . isGoal) (const 0) (pure . shouldCutoff)
+
+aStar :: (Ord a) => a -> (a -> [a]) -> (a -> Bool) -> (a -> Int) -> (a -> Bool) -> (M.Map a Int, Maybe (a, Int))
+aStar start getNeighbors isGoal h shouldCutoff =
+  runIdentity $ aStarM start (pure . getNeighbors) (pure . isGoal) h (pure . shouldCutoff)
