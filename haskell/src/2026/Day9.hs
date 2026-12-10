@@ -8,7 +8,7 @@ import Data.Sequence qualified as Seq
 import Data.Set qualified as S
 import Data.Text qualified as T
 import Debug.Trace (trace)
-import Util (Coord2d, Grid, bounds, cardinalNeighbors, gridAt, gridAt_, gridCoords, parseGridContents)
+import Util (Coord2d, Grid, bounds, cardinalNeighbors, gridAt, gridAt_, gridCoords, isqrt, parseGridContents)
 
 -- six possibilities
 
@@ -271,13 +271,13 @@ hasCycle g coord maxWalk =
         others = filter (\c -> Just c /= prev && not (isDamaged (gridAt_ c g))) (mainboardNeighbors g node)
 
 -- seems like this isn't working
-isValidRepair :: Grid Coord2d MainboardElem -> S.Set Coord2d -> Bool
-isValidRepair g s =
+isValidRepair :: Grid Coord2d MainboardElem -> S.Set Coord2d -> Int -> Bool
+isValidRepair g s maxCycleLength =
   let decomposeCycles unvisited =
         case (S.minView unvisited) of
           Nothing -> True
           Just (node, nextUnvisited) ->
-            let (isCycle, visited) = hasCycle g node 2000
+            let (isCycle, visited) = hasCycle g node maxCycleLength
              in if isCycle
                   then
                     False
@@ -285,9 +285,9 @@ isValidRepair g s =
                     decomposeCycles (S.difference nextUnvisited visited)
    in decomposeCycles s
 
-validRepairs :: Grid Coord2d MainboardElem -> S.Set Coord2d -> [Grid Coord2d MainboardElem]
-validRepairs g s =
-  let repairs = (repairRegion g s) in filter (\g' -> isValidRepair g' s) repairs
+validRepairs :: Grid Coord2d MainboardElem -> S.Set Coord2d -> Int -> [Grid Coord2d MainboardElem]
+validRepairs g s maxCycleLength =
+  let repairs = (repairRegion g s) in filter (\g' -> isValidRepair g' s maxCycleLength) repairs
 
 -- find neighbors, walk to one of them (doesn't matter)
 
@@ -307,10 +307,10 @@ part2 t =
                           mapMaybe
                             ( \e ->
                                 let nextGrid = (M.insert node e grid)
-                                 in case (validRepairs nextGrid (trace ("attempting repair of region " ++ show currentRegion ++ " of size " ++ show (S.size currentRegion)) (S.delete node currentRegion))) of
-                                      [] -> trace "there was no repair" Nothing
-                                      [g] -> trace "there was a canonical repair" $ walk node prev visited g
-                                      _ -> trace "there was no canonical repair" $ walk node prev visited nextGrid
+                                 in case (validRepairs nextGrid (S.delete node currentRegion) maxCycleLength) of
+                                      [] -> Nothing
+                                      [g] -> walk node prev visited g
+                                      _ -> walk node prev visited nextGrid
                             )
                             (S.toList choices)
                 )
@@ -323,9 +323,10 @@ part2 t =
                       then
                         Just grid
                       else
-                        (trace ("Backtrack (visited " ++ show next ++ " before, have not visited everything yet); visited " ++ show (S.size nextVisited) ++ "/" ++ show (M.size visitable)) (Nothing))
+                        -- (trace ("Backtrack (visited " ++ show next ++ " before, have not visited everything yet); visited " ++ show (S.size nextVisited) ++ "/" ++ show (M.size visitable))
+                        Nothing
                   else walk next (Just node) nextVisited grid
-   in case walk (trace ("Starting at " ++ show start) start) Nothing S.empty finalGrid of
+   in case walk start Nothing S.empty finalGrid of
         Just grid -> totalPrintTime grid
         Nothing -> -1000
   where
@@ -337,10 +338,12 @@ part2 t =
             !! 0
         )
     regions = damagedRegions initialGrid
+    visitable = M.filter (\e -> not (e == Obstruction)) initialGrid
+    maxCycleLength = min 2000 ((isqrt $ M.size visitable) - 1)
     (finalGrid, possibilities) =
       foldl'
         ( \(unrepairedGrid, possibilities') region ->
-            case (validRepairs unrepairedGrid region) of
+            case (validRepairs unrepairedGrid region maxCycleLength) of
               [] -> error "should have had at least one valid repair"
               [g] -> (g, possibilities')
               -- I can narrow it down to 1.3 million possible grids, which is
@@ -349,7 +352,7 @@ part2 t =
               l ->
                 let coordPossibilities =
                       S.toList $
-                        S.map (\coord -> (trace (show (coord, S.fromList $ map (\g -> gridAt_ coord g) l)) (coord, S.fromList $ map (\g -> gridAt_ coord g) l))) region
+                        S.map (\coord -> (coord, S.fromList $ map (\g -> gridAt_ coord g) l)) region
                  in ( ( foldl'
                           ( \g (c, s) ->
                               if
@@ -364,7 +367,6 @@ part2 t =
         )
         (initialGrid, M.empty)
         regions
-    visitable = (M.filter (\e -> not (e == Obstruction)) (trace (gridToString finalGrid) finalGrid))
     start = (M.keys visitable) !! 0
 
 --       finalGrid = foldl' (\g region -> fromJust $ repairRegion g region) initialGrid (damagedRegions initialGrid)
