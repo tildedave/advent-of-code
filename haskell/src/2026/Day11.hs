@@ -1,6 +1,8 @@
 module Day11 where
 
+import Data.Maybe (catMaybes)
 import Data.Text qualified as T
+import Debug.Trace (trace, traceShow)
 import Text.Megaparsec (choice, optional)
 import Text.Megaparsec.Char (string)
 import Text.Megaparsec.Char.Lexer as L
@@ -41,5 +43,124 @@ step a (Minus m (Just (GreaterThan n))) = if a > n then m - a else a
 part1 :: T.Text -> Int
 part1 t = foldl' step 2026 $ (parseOrDie instruction) <$> T.splitOn "\n" t
 
+-- as somewhat expected from looking at the input we need to run this in reverse for part 2
+-- we will also use intervals (of course).
+-- copied from Day 15 2022
+
+type Interval = (Int, Int)
+
+inInterval :: (Ord a) => a -> (a, a) -> Bool
+inInterval a (lo, hi) = lo <= a && a <= hi
+
+overlaps :: Interval -> Interval -> Bool
+overlaps (lo, hi) (lo2, hi2) =
+  not ((hi < lo2) || (lo > hi2))
+
+mkInterval :: (Ord b) => b -> b -> (b, b)
+mkInterval a b = (min a b, max a b)
+
+merge :: Interval -> Interval -> Interval
+merge i1@(lo, hi) i2@(lo2, hi2) =
+  if not (overlaps i1 i2)
+    then
+      error "intervals must overlap"
+    else (min lo lo2, max hi hi2)
+
+mergeIntervalIn :: [Interval] -> (Interval) -> [Interval]
+mergeIntervalIn [] i = [i]
+mergeIntervalIn (x : xs) i =
+  if overlaps x i then mergeIntervalIn xs (merge x i) else x : (mergeIntervalIn xs i)
+
+clampTo :: Interval -> Interval -> Maybe Interval
+clampTo i1@(a, b) i2@(lo, hi)
+  | overlaps i1 i2 = Just (max a lo, min b hi)
+  | otherwise = Nothing
+
+-- | clampTo
+-- >>> clampTo (minBound, 5) (4, 10)
+-- Just (4,5)
+-- >>> clampTo (minBound, 5) (12, 15)
+-- Nothing
+-- >>> clampTo (minBound, 5) (0, 5)
+-- Just (0,5)
+-- >>> clampTo (5, maxBound) (0, 5)
+-- Just (5,5)
+-- >>> clampTo (5, maxBound) (5, 5)
+-- Just (5,5)
+
+-- OK, we will split an interval based on the lt / gt behavior
+unstep :: Interval -> Instruction -> [Interval]
+unstep (lo, hi) (Add m (Nothing)) = [(lo - m, hi - m)]
+-- []
+unstep (lo, hi) (Add m (Just (LessThan n))) =
+  -- envision (minBound, maxBound) operating on this
+  -- (minBound, n - 1) is transformed to (minBound, n - 1 + m)
+  -- (n, maxBound) is not transformed, stays (n, maxBound)
+  -- so (minBound, n - 1 + m) clamp to (lo, hi) --> (a, b)
+  -- transformed from (a - m, b - m)
+  -- (n, maxBound) clamp to (lo, hi) > stays (lo, hi)
+  let left = (\(x, y) -> (x - m, y - m)) <$> clampTo (minBound, n - 1 + m) (lo, hi)
+      right = clampTo (n, maxBound) (lo, hi)
+   in catMaybes [left, right]
+unstep (lo, hi) (Add m (Just (GreaterThan n))) =
+  -- this is the same as LessThan but reversed
+  let left = clampTo (minBound, n) (lo, hi)
+      right = (\(x, y) -> (x - m, y - m)) <$> clampTo (n + 1, maxBound) (lo, hi)
+   in catMaybes
+        [left, right]
+unstep (lo, hi) (Minus m (Nothing)) = [(m - hi, m - lo)]
+unstep (lo, hi) (Minus m (Just (LessThan n))) =
+  -- again envision (minBound, maxBound) is being transformed by this statement
+  -- (minBound, n - 1) (n, maxBound)
+  -- (minBound, n - 1) ----> (m - (n - 1), maxBound) clamped to (lo, hi)
+  -- (n, maxBound) remains the same
+  let left = (\(x, y) -> mkInterval (m - x) (y - m)) <$> clampTo (m - n + 1, maxBound) (lo, hi)
+      right = clampTo (n, maxBound) (lo, hi)
+   in catMaybes [left, right]
+unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
+  -- and again this is the same as LessThan but reversed
+  let left = clampTo (minBound, n) (lo, hi)
+      right = (\(x, y) -> mkInterval (m - x) (y - m)) <$> clampTo (minBound, m - n) (lo, hi)
+   in catMaybes [left, right]
+
+-- | unstep
+-- >>> unstep (0, 100) (Add 5 (Just (LessThan 15)))
+-- [(-5,14),(15,100)]
+-- >>> unstep (10, 30) (Add (-20) (Just (LessThan 15)))
+-- [(15,30)]
+-- >>> unstep (-488,-488) (Minus 2109 (Just (GreaterThan 1055)))
+-- [(-488,-488)]
+validateRange :: (Int, Int) -> Instruction -> Bool
+validateRange (lo, hi) instr =
+  all id [inInterval (step n instr) (lo, hi) | (lo', hi') <- unstep (lo, hi) instr, n <- [lo' .. hi']]
+
+-- validateRange' :: (Int, Int) -> Instruction -> Bool
+validateRange' :: (Int, Int) -> Instruction -> [(Int, Int, (Int, Int))]
+validateRange' (lo, hi) instr =
+  [(n, (step n instr), (lo, hi)) | (lo', hi') <- unstep (lo, hi) instr, n <- [lo' .. hi']]
+
+-- | validateRange
+-- >>> validateRange (10, 30) (Add 5 (Just (GreaterThan 15)))
+-- True
+-- >>> validateRange (10, 30) (Add 5 (Just (LessThan 15)))
+-- True
+-- >>> validateRange' (10, 30) (Add (-20) (Just (LessThan 15)))
+-- True
+-- >>> validateRange (10, 30) (Add (-20) (Just (LessThan 15)))
+-- True
+-- >>> validateRange' (10, 15) (Add 5 Nothing)
+-- [(5,10,(10,15)),(6,11,(10,15)),(7,12,(10,15)),(8,13,(10,15)),(9,14,(10,15)),(10,15,(10,15))]
+-- >>> validateRange (10, 30) (Add 5 Nothing)
+-- True
+-- >>> validateRange (10, 30) (Minus 5 Nothing)
+-- True
+totalSize :: (Num a) => [(a, a)] -> a
+totalSize l = sum $ [hi - lo + 1 | (lo, hi) <- l]
+
 part2 :: T.Text -> Int
-part2 _ = 1
+part2 t =
+  totalSize
+    $ foldl'
+      (\l instr -> concatMap (\interval -> unstep interval instr) (trace ("intervals:" ++ show l ++ " -- instr " ++ show instr) l))
+      [(2026, 2026)]
+    $ (parseOrDie instruction) <$> T.splitOn "\n" t

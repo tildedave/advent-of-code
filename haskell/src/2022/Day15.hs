@@ -89,7 +89,7 @@ ruledOutInterval destY (x, y) (bx, by) =
         | diff < 0 -> Nothing
         | otherwise -> Just $ Interval (x - diff) (x + diff)
 
-mergeIntervalIn :: (Ord a) => List (Interval a) -> (Interval a) -> List (Interval a)
+mergeIntervalIn :: (Ord a) => [Interval a] -> (Interval a) -> [Interval a]
 mergeIntervalIn [] i = [i]
 mergeIntervalIn (x : xs) i =
   if overlaps x i then mergeIntervalIn xs (merge x i) else x : (mergeIntervalIn xs i)
