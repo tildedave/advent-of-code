@@ -3,7 +3,6 @@ module Day11 where
 import Data.List (sort, uncons)
 import Data.Maybe (catMaybes)
 import Data.Text qualified as T
-import Debug.Trace (trace, traceShow)
 import Text.Megaparsec (choice, optional)
 import Text.Megaparsec.Char (string)
 import Text.Megaparsec.Char.Lexer as L
