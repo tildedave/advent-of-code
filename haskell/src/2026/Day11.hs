@@ -157,14 +157,14 @@ unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
 
 -- | unstep
 -- >>> unstep (0, 100) (Add 5 (Just (LessThan 15)))
--- [(-5,14),(15,100)]
+-- [(-5,100)]
 -- >>> unstep (10, 30) (Add (-20) (Just (LessThan 15)))
 -- [(15,30)]
--- >>> unstep (-488,-488) (Minus 2109 (Just (GreaterThan 1055)))
+-- >>> sort $ unstep (-488,-488) (Minus 2109 (Just (GreaterThan 1055)))
 -- [(-488,-488),(2597,2597)]
 -- >>> unstep (2381,2381) (Add 1 (Just (GreaterThan 2380)))
 -- []
--- >>> unstep (1547,1547) (Add (-8) (Just (GreaterThan 1554)))
+-- >>> sort $ unstep (1547,1547) (Add (-8) (Just (GreaterThan 1554)))
 -- [(1547,1547),(1555,1555)]
 validateRange :: (Int, Int) -> Instruction -> Bool
 validateRange (lo, hi) instr =
@@ -189,24 +189,14 @@ validateRange' (lo, hi) instr =
 -- >>> validateRange (10, 30) (Minus 5 Nothing)
 -- True
 totalSize :: (Num a, Show a, Ord a) => [(a, a)] -> a
-totalSize l = sum $ [hi - lo + 1 | (lo, hi) <- (traceShow (sort l) l)]
+totalSize l = sum $ [hi - lo + 1 | (lo, hi) <- l]
 
 part2 :: T.Text -> Int
 part2 t =
   totalSize
+    $ mergeIntervals
     $ foldl'
-      ( \l instr ->
-          let r = mergeIntervals $ concatMap (\interval -> unstep interval instr) l
-           in traceShow (show instr ++ " " ++ show (length r)) r
-          --  in trace
-          --       (show instr ++ ":" ++ show l ++ "-->" ++ show result)
-          --       -- (map (\(lo, hi) -> [(instr, interval, "--->", (lo, hi), inInterval (step x instr) interval) | x <- [lo .. hi]]) result)
-          --       result
-          -- ( trace
-          --     ("intervals:" ++ show l ++ " -- instr " ++ show instr)
-          --     (traceShow [(x, any (inInterval (step x instr)) intervals) | (lo, hi) <- l, x <- [lo .. hi], let { intervals = unstep (lo, hi) instr }] l)
-          -- )
-      )
+      (\l instr -> concatMap (\interval -> unstep interval instr) l)
       [(2026, 2026)]
     $ reverse
     $ (parseOrDie instruction) <$> T.splitOn "\n" t
