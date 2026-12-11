@@ -55,7 +55,12 @@ inInterval a (lo, hi) = lo <= a && a <= hi
 
 overlaps :: Interval -> Interval -> Bool
 overlaps (lo, hi) (lo2, hi2) =
-  not ((hi < lo2) || (lo > hi2))
+  if hi + 1 == lo2
+    -- \|| hi2 + 1 == lo
+    then
+      True
+    else
+      not ((hi < lo2) || (lo > hi2))
 
 mkInterval :: (Ord b) => b -> b -> (b, b)
 mkInterval a b = (min a b, max a b)
@@ -67,6 +72,9 @@ merge i1@(lo, hi) i2@(lo2, hi2) =
       error "intervals must overlap"
     else (min lo lo2, max hi hi2)
 
+-- | merge
+-- >>> merge (421,422) (423,424)
+-- (421,424)
 mergeIntervalIn :: [Interval] -> (Interval) -> [Interval]
 mergeIntervalIn [] i = [i]
 mergeIntervalIn (x : xs) i =
@@ -105,7 +113,7 @@ unstep (lo, hi) (Add m (Just (LessThan n))) =
 unstep (lo, hi) (Add m (Just (GreaterThan n))) =
   -- this is the same as LessThan but reversed
   let left = clampTo (minBound, n) (lo, hi)
-      right = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (n + 1, maxBound) (lo, hi)
+      right = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (n + 1 + m, maxBound) (lo, hi)
    in catMaybes
         [left, right >>= clampTo (n + 1, maxBound)]
 unstep (lo, hi) (Minus m (Nothing)) = [mkInterval (m - hi) (m - lo)]
@@ -123,7 +131,7 @@ unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
   -- (n + 1, maxBound) ----> (minBound, m - n - 1) clamped to (lo, hi)
   let left = clampTo (minBound, n) (lo, hi)
       right = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (minBound, m - n - 1) (lo, hi)
-   in catMaybes [left, right >>= clampTo (n, maxBound)]
+   in catMaybes [left, right >>= clampTo (n + 1, maxBound)]
 
 -- | unstep
 -- >>> unstep (0, 100) (Add 5 (Just (LessThan 15)))
@@ -134,6 +142,8 @@ unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
 -- [(-488,-488),(2597,2597)]
 -- >>> unstep (2381,2381) (Add 1 (Just (GreaterThan 2380)))
 -- []
+-- >>> unstep (1547,1547) (Add (-8) (Just (GreaterThan 1554)))
+-- [(1547,1547),(1555,1555)]
 validateRange :: (Int, Int) -> Instruction -> Bool
 validateRange (lo, hi) instr =
   all id [inInterval (step n instr) (lo, hi) | (lo', hi') <- unstep (lo, hi) instr, n <- [lo' .. hi']]
@@ -165,18 +175,16 @@ part2 t =
     $ foldl' mergeIntervalIn []
     $ foldl'
       ( \l instr ->
-          concatMap
-            ( \interval ->
-                let result = unstep interval instr
-                 in traceShow
-                      (map (\(lo, hi) -> [(instr, (lo, hi), interval, inInterval (step x instr) interval) | x <- [lo .. hi]]) result)
-                      result
-            )
-            l
-            -- ( trace
-            --     ("intervals:" ++ show l ++ " -- instr " ++ show instr)
-            --     (traceShow [(x, any (inInterval (step x instr)) intervals) | (lo, hi) <- l, x <- [lo .. hi], let { intervals = unstep (lo, hi) instr }] l)
-            -- )
+          let r = foldl' mergeIntervalIn [] $ concatMap (\interval -> unstep interval instr) l
+           in traceShow (show instr ++ " " ++ show (length r)) r
+          --  in trace
+          --       (show instr ++ ":" ++ show l ++ "-->" ++ show result)
+          --       -- (map (\(lo, hi) -> [(instr, interval, "--->", (lo, hi), inInterval (step x instr) interval) | x <- [lo .. hi]]) result)
+          --       result
+          -- ( trace
+          --     ("intervals:" ++ show l ++ " -- instr " ++ show instr)
+          --     (traceShow [(x, any (inInterval (step x instr)) intervals) | (lo, hi) <- l, x <- [lo .. hi], let { intervals = unstep (lo, hi) instr }] l)
+          -- )
       )
       [(2026, 2026)]
     $ reverse
