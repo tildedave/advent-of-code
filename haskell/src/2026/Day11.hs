@@ -1,5 +1,6 @@
 module Day11 where
 
+import Data.List (sort)
 import Data.Maybe (catMaybes)
 import Data.Text qualified as T
 import Debug.Trace (trace, traceShow)
@@ -99,13 +100,13 @@ unstep (lo, hi) (Add m (Just (LessThan n))) =
   -- so (minBound, n - 1 + m) clamp to (lo, hi) --> (a, b)
   -- transformed from (a - m, b - m)
   -- (n, maxBound) clamp to (lo, hi) > stays (lo, hi)
-  let left = (\(x, y) -> (x - m, y - m)) <$> clampTo (minBound, n - 1 + m) (lo, hi)
+  let left = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (minBound, n - 1 + m) (lo, hi)
       right = clampTo (n, maxBound) (lo, hi)
    in catMaybes [left, right]
 unstep (lo, hi) (Add m (Just (GreaterThan n))) =
   -- this is the same as LessThan but reversed
   let left = clampTo (minBound, n) (lo, hi)
-      right = (\(x, y) -> (x - m, y - m)) <$> clampTo (n + 1, maxBound) (lo, hi)
+      right = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (n + 1, maxBound) (lo, hi)
    in catMaybes
         [left, right]
 unstep (lo, hi) (Minus m (Nothing)) = [(m - hi, m - lo)]
@@ -114,13 +115,15 @@ unstep (lo, hi) (Minus m (Just (LessThan n))) =
   -- (minBound, n - 1) (n, maxBound)
   -- (minBound, n - 1) ----> (m - (n - 1), maxBound) clamped to (lo, hi)
   -- (n, maxBound) remains the same
-  let left = (\(x, y) -> mkInterval (m - x) (y - m)) <$> clampTo (m - n + 1, maxBound) (lo, hi)
+  let left = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (m - n + 1, maxBound) (lo, hi)
       right = clampTo (n, maxBound) (lo, hi)
    in catMaybes [left, right]
 unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
   -- and again this is the same as LessThan but reversed
+  -- (minBound, n - 1) (n, maxBound)
+  -- (n, maxBound) ----> (minBound, m - n) clamped to (lo, hi)
   let left = clampTo (minBound, n) (lo, hi)
-      right = (\(x, y) -> mkInterval (m - x) (y - m)) <$> clampTo (minBound, m - n) (lo, hi)
+      right = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (minBound, m - n) (lo, hi)
    in catMaybes [left, right]
 
 -- | unstep
@@ -154,13 +157,15 @@ validateRange' (lo, hi) instr =
 -- True
 -- >>> validateRange (10, 30) (Minus 5 Nothing)
 -- True
-totalSize :: (Num a) => [(a, a)] -> a
-totalSize l = sum $ [hi - lo + 1 | (lo, hi) <- l]
+totalSize :: (Num a, Show a, Ord a) => [(a, a)] -> a
+totalSize l = sum $ [hi - lo + 1 | (lo, hi) <- (traceShow (sort l) l)]
 
 part2 :: T.Text -> Int
 part2 t =
   totalSize
+    $ foldl' mergeIntervalIn []
     $ foldl'
       (\l instr -> concatMap (\interval -> unstep interval instr) (trace ("intervals:" ++ show l ++ " -- instr " ++ show instr) l))
       [(2026, 2026)]
+    $ reverse
     $ (parseOrDie instruction) <$> T.splitOn "\n" t
