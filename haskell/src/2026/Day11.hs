@@ -91,8 +91,7 @@ clampTo i1@(a, b) i2@(lo, hi)
 
 -- OK, we will split an interval based on the lt / gt behavior
 unstep :: Interval -> Instruction -> [Interval]
-unstep (lo, hi) (Add m (Nothing)) = [(lo - m, hi - m)]
--- []
+unstep (lo, hi) (Add m (Nothing)) = [mkInterval (lo - m) (hi - m)]
 unstep (lo, hi) (Add m (Just (LessThan n))) =
   -- envision (minBound, maxBound) operating on this
   -- (minBound, n - 1) is transformed to (minBound, n - 1 + m)
@@ -102,14 +101,14 @@ unstep (lo, hi) (Add m (Just (LessThan n))) =
   -- (n, maxBound) clamp to (lo, hi) > stays (lo, hi)
   let left = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (minBound, n - 1 + m) (lo, hi)
       right = clampTo (n, maxBound) (lo, hi)
-   in catMaybes [left, right]
+   in catMaybes [left >>= clampTo (minBound, n - 1), right]
 unstep (lo, hi) (Add m (Just (GreaterThan n))) =
   -- this is the same as LessThan but reversed
   let left = clampTo (minBound, n) (lo, hi)
       right = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (n + 1, maxBound) (lo, hi)
    in catMaybes
-        [left, right]
-unstep (lo, hi) (Minus m (Nothing)) = [(m - hi, m - lo)]
+        [left, right >>= clampTo (n + 1, maxBound)]
+unstep (lo, hi) (Minus m (Nothing)) = [mkInterval (m - hi) (m - lo)]
 unstep (lo, hi) (Minus m (Just (LessThan n))) =
   -- again envision (minBound, maxBound) is being transformed by this statement
   -- (minBound, n - 1) (n, maxBound)
@@ -117,14 +116,14 @@ unstep (lo, hi) (Minus m (Just (LessThan n))) =
   -- (n, maxBound) remains the same
   let left = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (m - n + 1, maxBound) (lo, hi)
       right = clampTo (n, maxBound) (lo, hi)
-   in catMaybes [left, right]
+   in catMaybes [left >>= clampTo (minBound, n - 1), right]
 unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
   -- and again this is the same as LessThan but reversed
-  -- (minBound, n - 1) (n, maxBound)
-  -- (n, maxBound) ----> (minBound, m - n) clamped to (lo, hi)
+  -- (minBound, n) (n + 1, maxBound)
+  -- (n + 1, maxBound) ----> (minBound, m - n - 1) clamped to (lo, hi)
   let left = clampTo (minBound, n) (lo, hi)
-      right = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (minBound, m - n) (lo, hi)
-   in catMaybes [left, right]
+      right = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (minBound, m - n - 1) (lo, hi)
+   in catMaybes [left, right >>= clampTo (n, maxBound)]
 
 -- | unstep
 -- >>> unstep (0, 100) (Add 5 (Just (LessThan 15)))
@@ -132,7 +131,9 @@ unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
 -- >>> unstep (10, 30) (Add (-20) (Just (LessThan 15)))
 -- [(15,30)]
 -- >>> unstep (-488,-488) (Minus 2109 (Just (GreaterThan 1055)))
--- [(-488,-488)]
+-- [(-488,-488),(2597,2597)]
+-- >>> unstep (2381,2381) (Add 1 (Just (GreaterThan 2380)))
+-- []
 validateRange :: (Int, Int) -> Instruction -> Bool
 validateRange (lo, hi) instr =
   all id [inInterval (step n instr) (lo, hi) | (lo', hi') <- unstep (lo, hi) instr, n <- [lo' .. hi']]
@@ -146,8 +147,6 @@ validateRange' (lo, hi) instr =
 -- >>> validateRange (10, 30) (Add 5 (Just (GreaterThan 15)))
 -- True
 -- >>> validateRange (10, 30) (Add 5 (Just (LessThan 15)))
--- True
--- >>> validateRange' (10, 30) (Add (-20) (Just (LessThan 15)))
 -- True
 -- >>> validateRange (10, 30) (Add (-20) (Just (LessThan 15)))
 -- True
@@ -165,7 +164,20 @@ part2 t =
   totalSize
     $ foldl' mergeIntervalIn []
     $ foldl'
-      (\l instr -> concatMap (\interval -> unstep interval instr) (trace ("intervals:" ++ show l ++ " -- instr " ++ show instr) l))
+      ( \l instr ->
+          concatMap
+            ( \interval ->
+                let result = unstep interval instr
+                 in traceShow
+                      (map (\(lo, hi) -> [(instr, (lo, hi), interval, inInterval (step x instr) interval) | x <- [lo .. hi]]) result)
+                      result
+            )
+            l
+            -- ( trace
+            --     ("intervals:" ++ show l ++ " -- instr " ++ show instr)
+            --     (traceShow [(x, any (inInterval (step x instr)) intervals) | (lo, hi) <- l, x <- [lo .. hi], let { intervals = unstep (lo, hi) instr }] l)
+            -- )
+      )
       [(2026, 2026)]
     $ reverse
     $ (parseOrDie instruction) <$> T.splitOn "\n" t
