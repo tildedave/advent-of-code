@@ -1,6 +1,6 @@
 module Day11 where
 
-import Data.List (sort)
+import Data.List (sort, uncons)
 import Data.Maybe (catMaybes)
 import Data.Text qualified as T
 import Debug.Trace (trace, traceShow)
@@ -55,30 +55,51 @@ inInterval a (lo, hi) = lo <= a && a <= hi
 
 overlaps :: Interval -> Interval -> Bool
 overlaps (lo, hi) (lo2, hi2) =
-  if hi + 1 == lo2
-    -- \|| hi2 + 1 == lo
-    then
-      True
-    else
-      not ((hi < lo2) || (lo > hi2))
+  not ((hi < lo2) || (lo > hi2))
 
 mkInterval :: (Ord b) => b -> b -> (b, b)
 mkInterval a b = (min a b, max a b)
 
+canMerge :: Interval -> Interval -> Bool
+canMerge i1@(lo, hi) i2@(lo2, hi2) = hi + 1 == lo2 || lo == hi2 + 1 || overlaps i1 i2
+
 merge :: Interval -> Interval -> Interval
 merge i1@(lo, hi) i2@(lo2, hi2) =
-  if not (overlaps i1 i2)
-    then
-      error "intervals must overlap"
-    else (min lo lo2, max hi hi2)
+  if
+    | canMerge i1 i2 -> (min lo lo2, max hi hi2)
+    | otherwise -> error "intervals must overlap"
+
+-- | overlaps
+-- >> overlaps (1, 3) (4, 6)
+-- (1, 6)
+-- >> overlaps (4, 6) (1, 3)
+-- (1, 6)
 
 -- | merge
 -- >>> merge (421,422) (423,424)
 -- (421,424)
-mergeIntervalIn :: [Interval] -> (Interval) -> [Interval]
-mergeIntervalIn [] i = [i]
-mergeIntervalIn (x : xs) i =
-  if overlaps x i then mergeIntervalIn xs (merge x i) else x : (mergeIntervalIn xs i)
+-- >>> mergeIntervals [(421,422),(423,424)]
+-- [(421,424)]
+
+-- mergeIntervalIn :: [Interval] -> (Interval) -> [Interval]
+-- mergeIntervalIn [] i = [i]
+-- mergeIntervalIn (x : xs) i =
+--   if overlaps x i then mergeIntervalIn xs (merge x i) else x : (mergeIntervalIn xs i)
+
+mergeIntervals :: [Interval] -> [Interval]
+mergeIntervals l =
+  case uncons $ sort l of
+    Nothing -> []
+    Just (hd, rest) ->
+      (uncurry (:)) $
+        foldl'
+          ( \cases
+              (curr, l') next
+                | canMerge curr next -> (merge curr next, l')
+                | otherwise -> (next, curr : l')
+          )
+          (hd, [])
+          rest
 
 clampTo :: Interval -> Interval -> Maybe Interval
 clampTo i1@(a, b) i2@(lo, hi)
@@ -109,13 +130,14 @@ unstep (lo, hi) (Add m (Just (LessThan n))) =
   -- (n, maxBound) clamp to (lo, hi) > stays (lo, hi)
   let left = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (minBound, n - 1 + m) (lo, hi)
       right = clampTo (n, maxBound) (lo, hi)
-   in catMaybes [left >>= clampTo (minBound, n - 1), right]
+   in mergeIntervals $ catMaybes [left >>= clampTo (minBound, n - 1), right]
 unstep (lo, hi) (Add m (Just (GreaterThan n))) =
   -- this is the same as LessThan but reversed
   let left = clampTo (minBound, n) (lo, hi)
       right = (\(x, y) -> mkInterval (x - m) (y - m)) <$> clampTo (n + 1 + m, maxBound) (lo, hi)
-   in catMaybes
-        [left, right >>= clampTo (n + 1, maxBound)]
+   in mergeIntervals $
+        catMaybes
+          [left, right >>= clampTo (n + 1, maxBound)]
 unstep (lo, hi) (Minus m (Nothing)) = [mkInterval (m - hi) (m - lo)]
 unstep (lo, hi) (Minus m (Just (LessThan n))) =
   -- again envision (minBound, maxBound) is being transformed by this statement
@@ -124,14 +146,14 @@ unstep (lo, hi) (Minus m (Just (LessThan n))) =
   -- (n, maxBound) remains the same
   let left = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (m - n + 1, maxBound) (lo, hi)
       right = clampTo (n, maxBound) (lo, hi)
-   in catMaybes [left >>= clampTo (minBound, n - 1), right]
+   in mergeIntervals $ catMaybes [left >>= clampTo (minBound, n - 1), right]
 unstep (lo, hi) (Minus m (Just (GreaterThan n))) =
   -- and again this is the same as LessThan but reversed
   -- (minBound, n) (n + 1, maxBound)
   -- (n + 1, maxBound) ----> (minBound, m - n - 1) clamped to (lo, hi)
   let left = clampTo (minBound, n) (lo, hi)
       right = (\(x, y) -> mkInterval (m - x) (m - y)) <$> clampTo (minBound, m - n - 1) (lo, hi)
-   in catMaybes [left, right >>= clampTo (n + 1, maxBound)]
+   in mergeIntervals $ catMaybes [left, right >>= clampTo (n + 1, maxBound)]
 
 -- | unstep
 -- >>> unstep (0, 100) (Add 5 (Just (LessThan 15)))
@@ -172,10 +194,9 @@ totalSize l = sum $ [hi - lo + 1 | (lo, hi) <- (traceShow (sort l) l)]
 part2 :: T.Text -> Int
 part2 t =
   totalSize
-    $ foldl' mergeIntervalIn []
     $ foldl'
       ( \l instr ->
-          let r = foldl' mergeIntervalIn [] $ concatMap (\interval -> unstep interval instr) l
+          let r = mergeIntervals $ concatMap (\interval -> unstep interval instr) l
            in traceShow (show instr ++ " " ++ show (length r)) r
           --  in trace
           --       (show instr ++ ":" ++ show l ++ "-->" ++ show result)
