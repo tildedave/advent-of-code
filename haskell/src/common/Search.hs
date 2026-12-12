@@ -31,7 +31,7 @@ isNodeCloser node d state =
     Nothing -> True
     Just d' -> d + 1 < d'
 
-aStarM :: forall a m. (Ord a, Monad m) => a -> (a -> m [a]) -> (a -> m Bool) -> (a -> Int) -> (a -> m Bool) -> m (M.Map a Int, Maybe (a, Int))
+aStarM :: forall a m. (Ord a, Monad m) => a -> (a -> m [(a, Int)]) -> (a -> m Bool) -> (a -> Int) -> (a -> m Bool) -> m (M.Map a Int, Maybe (a, Int))
 aStarM start getNeighbors (isGoal :: a -> m Bool) (h :: a -> Int) (shouldPrune :: a -> m Bool) =
   loop
     ( M.singleton start (0 :: Int),
@@ -62,19 +62,26 @@ aStarM start getNeighbors (isGoal :: a -> m Bool) (h :: a -> Int) (shouldPrune :
                         neighbors <- getNeighbors next
                         loop $
                           foldr
-                            ( \neighbor state ->
+                            ( \(neighbor, dist) state ->
                                 if
                                   | isVisitedState neighbor state -> state
-                                  | isNodeCloser neighbor d state -> addNextState neighbor (h neighbor) (d + 1) state
+                                  | isNodeCloser neighbor d state -> addNextState neighbor (h neighbor) (d + dist) state
                                   | otherwise -> state
                             )
                             (distances, S.insert next visited, nextQueue)
                             neighbors
 
+unitDistance :: (a -> [a]) -> (a -> [(a, Int)])
+unitDistance f = (\a -> [(n, 1) | n <- f a])
+
 dijkstraSearch :: (Ord a) => a -> (a -> [a]) -> (a -> Bool) -> (a -> Bool) -> (M.Map a Int, Maybe (a, Int))
 dijkstraSearch start getNeighbors isGoal shouldCutoff =
+  runIdentity $ aStarM start (pure . unitDistance (getNeighbors)) (pure . isGoal) (const 0) (pure . shouldCutoff)
+
+dijkstraSearchWithDistance :: (Ord a) => a -> (a -> [(a, Int)]) -> (a -> Bool) -> (a -> Bool) -> (M.Map a Int, Maybe (a, Int))
+dijkstraSearchWithDistance start getNeighbors isGoal shouldCutoff =
   runIdentity $ aStarM start (pure . getNeighbors) (pure . isGoal) (const 0) (pure . shouldCutoff)
 
 aStar :: (Ord a) => a -> (a -> [a]) -> (a -> Bool) -> (a -> Int) -> (a -> Bool) -> (M.Map a Int, Maybe (a, Int))
 aStar start getNeighbors isGoal h shouldCutoff =
-  runIdentity $ aStarM start (pure . getNeighbors) (pure . isGoal) h (pure . shouldCutoff)
+  runIdentity $ aStarM start (pure . unitDistance (getNeighbors)) (pure . isGoal) h (pure . shouldCutoff)

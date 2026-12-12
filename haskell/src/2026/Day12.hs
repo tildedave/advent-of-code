@@ -33,6 +33,10 @@ mundaneModeSteps g =
   where
     (xmax, ymax) = bounds g
 
+-- OK so a general position is like ([(0, 1), (1, 0), (2, 3)], North)
+-- OK we need a distance depth map - something like
+-- Depth -> Char -> (Int, Int) (int, int) -> int
+
 -- | mundaneModeSteps
 -- >>> mundaneModeSteps (snd $ parsedExample M.! 'T')
 -- fromList [((West,West),0),((West,East),6),((West,North),8),((West,South),4),((East,West),6),((East,East),0),((East,North),4),((East,South),4),((North,West),8),((North,East),4),((North,North),0),((North,South),6),((South,West),4),((South,East),4),((South,North),6),((South,South),0)]
