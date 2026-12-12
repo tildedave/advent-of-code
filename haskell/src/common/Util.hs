@@ -102,7 +102,7 @@ parseGridContents f =
 -- unexpected: maximum works for tuples
 -- Note - bounds are inclusive, <= maxx etc
 bounds :: Grid Coord2d a -> Coord2d
-bounds g = (maximum (fst <$> M.keys g), maximum (snd <$> M.keys g))
+bounds g = (fst $ fst $ M.findMax g, maximum (snd <$> M.keys g))
 
 parseGrid :: (Char -> a) -> T.Text -> Grid Coord2d a
 parseGrid f l = parseGridContents f $ T.splitOn "\n" l
