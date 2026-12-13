@@ -116,23 +116,23 @@ recursiveModeDistances bnds g lowerDistances =
               fst $
                 dijkstraSearchWithDistance
                   (direction, start)
-                  ( \(cameFrom, coord@(x, y)) ->
-                      -- OK, we're at coord, direction cameFrom.  we can go
+                  ( \me@(side, coord@(x, y)) ->
+                      -- OK, we're at coord, direction side.  we can go
                       -- north/south/east/west from this (maybe).  west <->
                       -- east is just a 1 step for example
                       -- built-in neighbors are not super useful because we
                       -- need to know which of them are north/south/east/west etc
                       let curr = g M.! coord
-                          myDistances = (M.lookup cameFrom (lowerDistances M.! curr))
+                          myDistances = (M.lookup side (lowerDistances M.! curr))
                           neighbors =
                             filter
                               (\((_, c), _) -> M.member c g)
                               $ catMaybes
                               $ sequence
-                                <$> [ ((South, (x, y - 1)), myDistances >>= (M.lookup North) >>= (\n -> Just (n + 1))),
-                                      ((North, (x, y + 1)), myDistances >>= (M.lookup South) >>= (\n -> Just (n + 1))),
-                                      ((East, (x - 1, y)), myDistances >>= (M.lookup West) >>= (\n -> Just (n + 1))),
-                                      ((West, (x + 1, y)), myDistances >>= (M.lookup East) >>= (\n -> Just (n + 1))),
+                                <$> [ ((South, (x, y - 1)), (+ 1) <$> (myDistances >>= (M.lookup North))),
+                                      ((North, (x, y + 1)), (+ 1) <$> (myDistances >>= (M.lookup South))),
+                                      ((East, (x - 1, y)), (+ 1) <$> (myDistances >>= (M.lookup West))),
+                                      ((West, (x + 1, y)), (+ 1) <$> (myDistances >>= (M.lookup East))),
                                       -- these are important to step to the end of the last cell.
                                       -- (we actually probably could only include them on the borders.)
                                       ((East, (x, y)), myDistances >>= (M.lookup East)),
@@ -140,7 +140,7 @@ recursiveModeDistances bnds g lowerDistances =
                                       ((North, (x, y)), myDistances >>= (M.lookup North)),
                                       ((West, (x, y)), myDistances >>= (M.lookup West))
                                     ]
-                       in neighbors
+                       in trace ("neighbors of " ++ show me ++ " (" ++ show curr ++ ") --> " ++ show neighbors) neighbors
                   )
                   (const False)
                   (const False)

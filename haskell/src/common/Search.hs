@@ -26,10 +26,10 @@ isVisitedState :: (Ord a) => a -> DijkstraState a -> Bool
 isVisitedState node (_, visited, _) = node `S.member` visited
 
 isNodeCloser :: (Ord a) => a -> Int -> DijkstraState a -> Bool
-isNodeCloser node d state =
+isNodeCloser node newDist state =
   case distanceState node state of
     Nothing -> True
-    Just d' -> d + 1 < d'
+    Just d' -> newDist < d'
 
 aStarM :: forall a m. (Ord a, Monad m) => a -> (a -> m [(a, Int)]) -> (a -> m Bool) -> (a -> Int) -> (a -> m Bool) -> m (M.Map a Int, Maybe (a, Int))
 aStarM start getNeighbors (isGoal :: a -> m Bool) (h :: a -> Int) (shouldPrune :: a -> m Bool) =
@@ -65,7 +65,7 @@ aStarM start getNeighbors (isGoal :: a -> m Bool) (h :: a -> Int) (shouldPrune :
                             ( \(neighbor, dist) state ->
                                 if
                                   | isVisitedState neighbor state -> state
-                                  | isNodeCloser neighbor d state -> addNextState neighbor (h neighbor) (d + dist) state
+                                  | isNodeCloser neighbor (d + dist) state -> addNextState neighbor (h neighbor) (d + dist) state
                                   | otherwise -> state
                             )
                             (distances, S.insert next visited, nextQueue)
