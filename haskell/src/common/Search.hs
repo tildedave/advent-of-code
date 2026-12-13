@@ -6,10 +6,9 @@ import Control.Monad.Identity (Identity (runIdentity))
 import Data.Heap (MinPrioHeap)
 import Data.Heap qualified as H
 import Data.Map.Strict qualified as M
-import Data.Maybe (fromJust)
 import Data.Set qualified as S
 
-type DijkstraState a = (Ord a) => (M.Map a Int, S.Set a, MinPrioHeap Int (Int, a))
+type DijkstraState a = (M.Map a Int, S.Set a, MinPrioHeap Int (Int, a))
 
 addNextState :: (Ord a) => a -> Int -> Int -> DijkstraState a -> DijkstraState a
 addNextState node hValue dist (distances, visited, queue) =

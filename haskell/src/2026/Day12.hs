@@ -59,39 +59,11 @@ data ProblemConfig = ProblemConfig
   }
   deriving (Show)
 
-directionToCoord :: ProblemConfig -> Direction -> Coord2d
-directionToCoord (ProblemConfig _ (xmax, ymax)) dir =
-  case dir of
-    North -> (xmax `div` 2, 0)
-    South -> (xmax `div` 2, ymax)
-    West -> (0, ymax `div` 2)
-    East -> (xmax, ymax `div` 2)
-
 example' :: T.Text
 example' = "Room \"T\":\n\n92tt9\n2929t\nTTt2T\nttt29\n99t9t\n\n##.##\n##..#\n..#..\n#...#\n##.##\n\n\nRoom \"t\":\n\nt9tt9\n9t2tt\nt9t9t\ntt22t\n9tt29\n\n##.##\n##..#\n..#..\n#..##\n##.##\n\n\nRoom \"9\":\n\n92229\nttt9t\nt2ttt\nt9t29\n9tt9t\n\n##.##\n###.#\n..#..\n#.###\n##.##\n\n\nRoom \"2\":\n\n92299\n222t2\n222t2\n9t222\n29229\n\n##.##\n#..##\n..#..\n##..#\n##.##\n"
 
 exampleConfig' :: ProblemConfig
 exampleConfig' = parseProblemConfig example'
-
--- exit :: ProblemConfig -> Char -> Int -> Direction -> [[Coord2d]]
--- exit config@(ProblemConfig m mundaneDistances (xmax, ymax)) room depth dir =
---   if
---     | depth == 0 -> [[directionToCoord config dir]]
---     | depth == 1 ->
---         -- anything along the border where the thing connects to
---         -- something else (?)
---         -- of course many of these "entrances" are garbage and we need to filter
---         -- them out
---         let g = fst (m M.! room)
---             entrance = directionToCoord config dir
---          in [(x, y) : o | (x, y) <- borders, M.member entrance (mundaneDistances M.! ((g M.! (x, y)))), let options = (exit config (g M.! (x, y)) (depth - 1) dir), o <- options]
---     | otherwise -> error "brain hurts too much to code this"
---   where
---     borders = case dir of
---       North -> [(x, 0) | x <- [0 .. xmax]]
---       South -> [(x, ymax) | x <- [0 .. xmax]]
---       West -> [(0, y) | y <- [0 .. ymax]]
---       East -> [(xmax, y) | y <- [0 .. ymax]]
 
 startMapping :: (Integral a, Integral b) => (a, b) -> M.Map Direction (a, b)
 startMapping (xmax, ymax) = M.fromList [(North, (xmax `div` 2, 0)), (South, (xmax `div` 2, ymax)), (West, (0, ymax `div` 2)), (East, (xmax, ymax `div` 2))]
@@ -140,7 +112,7 @@ recursiveModeDistances bnds g lowerDistances =
                                       ((North, (x, y)), myDistances >>= (M.lookup North)),
                                       ((West, (x, y)), myDistances >>= (M.lookup West))
                                     ]
-                       in trace ("neighbors of " ++ show me ++ " (" ++ show curr ++ ") --> " ++ show neighbors) neighbors
+                       in neighbors -- trace ("neighbors of " ++ show me ++ " (" ++ show curr ++ ") --> " ++ show neighbors) neighbors
                   )
                   (const False)
                   (const False)
@@ -153,9 +125,9 @@ recursiveModeDistances bnds g lowerDistances =
                 M.fromList $
                   catMaybes [(\d -> (dest, d)) <$> (M.lookup (dest, mapping M.! dest) (distanceMapping M.! source)) | dest <- M.keys mapping, dest /= source]
               )
-            | source <- M.keys (trace ("distance mapping: " ++ show distanceMapping) mapping)
+            | source <- M.keys mapping -- (trace ("distance mapping: " ++ show distanceMapping) mapping)
             ]
-   in trace ("result is: " ++ show result) result
+   in result -- trace ("result is: " ++ show result) result
 
 parseProblemConfig :: T.Text -> ProblemConfig
 parseProblemConfig t =
@@ -184,8 +156,13 @@ parseN config depth =
 -- >>> nextLevel = parseNextLevel config (parseMundaneDifferences config)
 -- >>> (parseMundaneDifferences config) M.! 'T'
 -- fromList [(West,fromList [(East,6),(North,8),(South,4)]),(East,fromList [(West,6),(North,4),(South,4)]),(North,fromList [(West,8),(East,4),(South,6)]),(South,fromList [(West,4),(East,4),(North,6)])]
--- >>> ((nextLevel M.! 'T') M.! West) M.! East
+-- >>> nextLevel M.! 'T' M.! West M.! East
 -- 40
+-- >>> nextNextLevel = parseNextLevel config nextLevel
+-- >>> nextNextLevel M.! 'T' M.! West M.! East
+-- 222
+-- >>> ((\d -> (parseN config d) M.! 'T' M.! West M.! East) <$> [(1 :: Int) .. 9])
+-- [40,222,1168,6006,30520,154062,774688,3886566,19472200]
 printLayout :: M.Map Char (Grid Coord2d Char, Grid Coord2d Char) -> Char -> Int -> String
 printLayout m room depth =
   -- will only print the top row?
@@ -197,7 +174,7 @@ printLayout m room depth =
 
 -- >>> parseInput example
 part1 :: T.Text -> Int
-part1 _ = 1
+part1 t = (parseN (parseProblemConfig t) (9 :: Int)) M.! 'T' M.! West M.! East
 
 -- let config = parseProblemConfig t
 --  in traceShow (exit config 'T' 1 West) 1
