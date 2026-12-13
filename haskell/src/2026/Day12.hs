@@ -1,8 +1,7 @@
 module Day12 where
 
-import Control.Monad (join)
 import Data.Map qualified as M
-import Data.Maybe (catMaybes, fromJust)
+import Data.Maybe (catMaybes)
 import Data.Text qualified as T
 import Debug.Trace (trace, traceShow)
 import Search (dijkstraSearch, dijkstraSearchWithDistance)
@@ -117,7 +116,7 @@ recursiveModeDistances bnds g lowerDistances =
               fst $
                 dijkstraSearchWithDistance
                   (direction, start)
-                  ( \banana@(cameFrom, coord@(x, y)) ->
+                  ( \(cameFrom, coord@(x, y)) ->
                       -- OK, we're at coord, direction cameFrom.  we can go
                       -- north/south/east/west from this (maybe).  west <->
                       -- east is just a 1 step for example
@@ -134,12 +133,14 @@ recursiveModeDistances bnds g lowerDistances =
                                       ((North, (x, y + 1)), myDistances >>= (M.lookup South) >>= (\n -> Just (n + 1))),
                                       ((East, (x - 1, y)), myDistances >>= (M.lookup West) >>= (\n -> Just (n + 1))),
                                       ((West, (x + 1, y)), myDistances >>= (M.lookup East) >>= (\n -> Just (n + 1))),
+                                      -- these are important to step to the end of the last cell.
+                                      -- (we actually probably could only include them on the borders.)
                                       ((East, (x, y)), myDistances >>= (M.lookup East)),
                                       ((South, (x, y)), myDistances >>= (M.lookup South)),
-                                      ((East, (x, y)), myDistances >>= (M.lookup East)),
+                                      ((North, (x, y)), myDistances >>= (M.lookup North)),
                                       ((West, (x, y)), myDistances >>= (M.lookup West))
                                     ]
-                       in trace ("we are at: " ++ (show banana) ++ " (" ++ show curr ++ ") --> neighbors are " ++ show neighbors) neighbors
+                       in neighbors
                   )
                   (const False)
                   (const False)
@@ -148,7 +149,12 @@ recursiveModeDistances bnds g lowerDistances =
       result =
         M.filter (not . null) $
           M.fromList $
-            [(source, M.fromList $ catMaybes [(\d -> (dest, d)) <$> (M.lookup (dest, mapping M.! dest) (distanceMapping M.! source)) | dest <- M.keys mapping, dest /= source]) | source <- M.keys (trace ("distance mapping: " ++ show distanceMapping) mapping)]
+            [ ( source,
+                M.fromList $
+                  catMaybes [(\d -> (dest, d)) <$> (M.lookup (dest, mapping M.! dest) (distanceMapping M.! source)) | dest <- M.keys mapping, dest /= source]
+              )
+            | source <- M.keys (trace ("distance mapping: " ++ show distanceMapping) mapping)
+            ]
    in trace ("result is: " ++ show result) result
 
 parseProblemConfig :: T.Text -> ProblemConfig
@@ -165,11 +171,19 @@ parseNextLevel :: ProblemConfig -> M.Map Char Distances -> M.Map Char Distances
 parseNextLevel (ProblemConfig m (xmax, ymax)) lowerDistances =
   M.fromList $ (\c -> (c, recursiveModeDistances (xmax, ymax) (fst (m M.! c)) lowerDistances)) <$> (M.keys m)
 
+parseN :: (Eq t, Num t) => ProblemConfig -> t -> M.Map Char Distances
+parseN config depth =
+  if depth == 0
+    then
+      parseMundaneDifferences config
+    else
+      parseNextLevel config (parseN config (depth - 1))
+
 -- | some tests
 -- >>> config = parseProblemConfig example
 -- >>> nextLevel = parseNextLevel config (parseMundaneDifferences config)
--- >>> nextLevel
--- 1
+-- >>> (parseMundaneDifferences config) M.! 'T'
+-- fromList [(West,fromList [(East,6),(North,8),(South,4)]),(East,fromList [(West,6),(North,4),(South,4)]),(North,fromList [(West,8),(East,4),(South,6)]),(South,fromList [(West,4),(East,4),(North,6)])]
 -- >>> ((nextLevel M.! 'T') M.! West) M.! East
 -- 40
 printLayout :: M.Map Char (Grid Coord2d Char, Grid Coord2d Char) -> Char -> Int -> String
